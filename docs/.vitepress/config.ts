@@ -89,6 +89,7 @@ export default defineConfig({
             { text: '快速参考', link: '/guide/quick-reference' },
             { text: '工具类参考', link: '/guide/utils-reference' },
             { text: '注解参考', link: '/guide/annotations' },
+            { text: '开发规范', link: '/guide/development-standard' },
             { text: '更新日志', link: '/guide/changelog' }
           ]
         }
