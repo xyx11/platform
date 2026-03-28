@@ -17,6 +17,23 @@ function onRefreshed(newToken) {
   refreshSubscribers = []
 }
 
+// 请求缓存（GET 请求）
+const requestCache = new Map()
+const CACHE_TTL = 5 * 60 * 1000 // 5 分钟
+
+// 生成缓存 key
+function getCacheKey(config) {
+  return `${config.method}:${config.url}:${JSON.stringify(config.params || {})}`
+}
+
+// 请求去重
+const pendingRequests = new Map()
+
+// 生成请求 key
+function getPendingKey(config) {
+  return `${config.method}:${config.url}`
+}
+
 // 创建 axios 实例
 const service = axios.create({
   baseURL: '/api',
@@ -62,6 +79,26 @@ service.interceptors.request.use(
     if (config.data instanceof FormData) {
       delete config.headers['Content-Type']
     }
+    
+    // GET 请求缓存
+    if (config.method === 'get' && config.cache !== false) {
+      const cacheKey = getCacheKey(config)
+      const cached = requestCache.get(cacheKey)
+      if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+        logger.log('[Cache Hit]', config.url)
+        return Promise.resolve({ data: cached.data, config, fromCache: true })
+      }
+    }
+    
+    // 请求去重（POST/PUT/DELETE）
+    if (['post', 'put', 'delete'].includes(config.method)) {
+      const pendingKey = getPendingKey(config)
+      if (pendingRequests.has(pendingKey)) {
+        logger.warn('[Duplicate Request]', config.method.toUpperCase(), config.url)
+        return pendingRequests.get(pendingKey)
+      }
+    }
+    
     // 开发环境日志
     logger.log('[Request]', config.method.toUpperCase(), config.url, config.params || '')
     return config
@@ -78,6 +115,28 @@ service.interceptors.response.use(
     // 如果是 blob 类型（文件下载），直接返回
     if (response.config.responseType === 'blob' || response.headers['content-type']?.includes('application/vnd.openxmlformats-officedocument')) {
       return response.data
+    }
+    
+    // 缓存 GET 请求响应
+    if (response.config.method === 'get' && response.config.cache !== false && response.data?.code === 200) {
+      const cacheKey = getCacheKey(response.config)
+      requestCache.set(cacheKey, {
+        data: response.data,
+        timestamp: Date.now()
+      })
+      // 清理过期缓存
+      const now = Date.now()
+      for (const [key, value] of requestCache.entries()) {
+        if (now - value.timestamp > CACHE_TTL) {
+          requestCache.delete(key)
+        }
+      }
+    }
+    
+    // 清理已完成的请求
+    if (['post', 'put', 'delete'].includes(response.config.method)) {
+      const pendingKey = getPendingKey(response.config)
+      pendingRequests.delete(pendingKey)
     }
 
     const res = response.data

@@ -1,0 +1,271 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: micro-platform
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: micro-platform-config
+  namespace: micro-platform
+data:
+  application.yml: |
+    server:
+      port: 8082
+
+    spring:
+      application:
+        name: mp-system
+      profiles:
+        active: prod
+      datasource:
+        url: jdbc:mysql://mysql-service:3306/micro_platform?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+        username: micro
+        password: micro123
+        driver-class-name: com.mysql.cj.jdbc.Driver
+      redis:
+        host: redis-service
+        port: 6379
+        database: 0
+      main:
+        allow-bean-definition-overriding: true
+
+    sa-token:
+      token-name: Authorization
+      timeout: 86400
+      is-concurrent: true
+
+    logging:
+      level:
+        com.micro.platform: DEBUG
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: micro-platform-secret
+  namespace: micro-platform
+type: Opaque
+data:
+  # base64 encoded values
+  mysql-root-password: cm9vdDEyMw==
+  mysql-user-password: bWljcm8xMjM=
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql-service
+  namespace: micro-platform
+spec:
+  selector:
+    app: mysql
+  ports:
+    - port: 3306
+      targetPort: 3306
+  type: ClusterIP
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-pvc
+  namespace: micro-platform
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql-deployment
+  namespace: micro-platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mysql
+  template:
+    metadata:
+      labels:
+        app: mysql
+    spec:
+      containers:
+      - name: mysql
+        image: mysql:8.0
+        env:
+        - name: MYSQL_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: micro-platform-secret
+              key: mysql-root-password
+        - name: MYSQL_DATABASE
+          value: micro_platform
+        - name: MYSQL_USER
+          value: micro
+        - name: MYSQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: micro-platform-secret
+              key: mysql-user-password
+        ports:
+        - containerPort: 3306
+        volumeMounts:
+        - name: mysql-storage
+          mountPath: /var/lib/mysql
+        - name: mysql-config
+          mountPath: /docker-entrypoint-initdb.d
+      volumes:
+      - name: mysql-storage
+        persistentVolumeClaim:
+          claimName: mysql-pvc
+      - name: mysql-config
+        configMap:
+          name: mysql-initdb-config
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mysql-initdb-config
+  namespace: micro-platform
+data:
+  init.sql: |
+    CREATE DATABASE IF NOT EXISTS micro_platform CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+    USE micro_platform;
+
+    CREATE TABLE IF NOT EXISTS `workflow_form_binding` (
+      `binding_id` bigint NOT NULL AUTO_INCREMENT,
+      `process_definition_key` varchar(64) NOT NULL,
+      `process_definition_name` varchar(255),
+      `task_definition_key` varchar(64),
+      `task_name` varchar(255),
+      `form_key` varchar(64) NOT NULL,
+      `form_name` varchar(255),
+      `form_type` tinyint DEFAULT '1',
+      `status` tinyint DEFAULT '1',
+      `remark` varchar(500),
+      `form_schema` text,
+      `form_config` text,
+      `assignee_type` varchar(50),
+      `assignee` varchar(255),
+      `create_by` varchar(64),
+      `create_time` datetime,
+      `update_by` varchar(64),
+      `update_time` datetime,
+      `del_flag` tinyint DEFAULT '0',
+      PRIMARY KEY (`binding_id`),
+      KEY `idx_process_key` (`process_definition_key`),
+      KEY `idx_task_key` (`task_definition_key`),
+      KEY `idx_form_key` (`form_key`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-service
+  namespace: micro-platform
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+      targetPort: 6379
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-deployment
+  namespace: micro-platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+      - name: redis
+        image: redis:7-alpine
+        ports:
+        - containerPort: 6379
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: system-service
+  namespace: micro-platform
+spec:
+  selector:
+    app: system
+  ports:
+    - port: 8082
+      targetPort: 8082
+  type: LoadBalancer
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: system-deployment
+  namespace: micro-platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: system
+  template:
+    metadata:
+      labels:
+        app: system
+    spec:
+      containers:
+      - name: system
+        image: micro-platform-system:latest
+        ports:
+        - containerPort: 8082
+        env:
+        - name: SPRING_PROFILES_ACTIVE
+          value: "k8s"
+        - name: SPRING_DATASOURCE_URL
+          value: "jdbc:mysql://mysql-service:3306/micro_platform?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai"
+        - name: SPRING_DATASOURCE_USERNAME
+          value: "micro"
+        - name: SPRING_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: micro-platform-secret
+              key: mysql-user-password
+        - name: SPRING_REDIS_HOST
+          value: "redis-service"
+        - name: SPRING_REDIS_PORT
+          value: "6379"
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: micro-platform-ingress
+  namespace: micro-platform
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  rules:
+  - host: micro-platform.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: system-service
+            port:
+              number: 8082

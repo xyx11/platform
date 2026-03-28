@@ -81,22 +81,7 @@ public class JsonUtils {
      * JSON 字符串转 List
      */
     public static <T> List<T> toList(String json, Class<T> clazz) {
-        return fromJson(json, new TypeReference<List<T>>() {
-            @Override
-            public java.lang.reflect.Type getType() {
-                return new com.fasterxml.jackson.core.type.ResolvedTypeReference<List<T>>() {
-                    @Override
-                    public java.lang.reflect.Type getResolvedType() {
-                        return new com.fasterxml.jackson.core.type.ResolvedTypeReference<List<T>>() {
-                            @Override
-                            public java.lang.reflect.Type getResolvedType() {
-                                return null;
-                            }
-                        }.getResolvedType();
-                    }
-                }.getType();
-            }
-        });
+        return fromJson(json, new TypeReference<List<T>>() {});
     }
 
     /**

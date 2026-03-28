@@ -92,6 +92,18 @@ public class WorkflowFormBinding implements Serializable {
     private String formConfig;
 
     /**
+     * 处理人类型：user-指定用户，deptManager-部门负责人，position-岗位，variable-变量
+     */
+    @TableField("assignee_type")
+    private String assigneeType;
+
+    /**
+     * 处理人：用户 ID/角色编码/变量名
+     */
+    @TableField("assignee")
+    private String assignee;
+
+    /**
      * 创建人
      */
     @TableField(value = "create_by", fill = FieldFill.INSERT)

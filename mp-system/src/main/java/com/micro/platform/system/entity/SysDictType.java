@@ -72,5 +72,4 @@ public class SysDictType implements Serializable {
      */
     @TableLogic
     private Integer deleted;
-
 }

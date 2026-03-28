@@ -1,6 +1,5 @@
 package com.micro.platform.system.utils;
 
-import org.springframework.util.StringUtils;
 
 import java.util.*;
 import java.util.stream.Collectors;

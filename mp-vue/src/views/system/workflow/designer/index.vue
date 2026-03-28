@@ -169,33 +169,33 @@
 
     <div class="designer-container">
       <!-- 左侧工具栏 - 参考 SAP NetWeaver BPM 风格 -->
-      <div class="palette-container">
+      <div class="palette-container" @mousedown="handlePaletteMouseDown">
         <el-collapse v-model="activePanels" accordion>
           <!-- 事件面板 -->
           <el-collapse-item title="事件 Events" name="events">
             <div class="palette-group">
               <div class="palette-category">开始事件</div>
-              <div class="palette-item" data-action="create-start-event" title="开始事件">
+              <div class="palette-item" draggable="true" data-action="create-start-event" title="开始事件" data-type="开始事件" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#28c961" stroke="#28c961" stroke-width="2"/></svg>
               </div>
-              <div class="palette-item" data-action="create-timer-start" title="定时开始事件">
+              <div class="palette-item" draggable="true" data-action="create-timer-start" title="定时开始事件" data-type="定时开始事件" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#28c961" stroke="#28c961" stroke-width="2"/><path d="M16 8 L16 16 L22 16" stroke="#fff" stroke-width="2" fill="none"/></svg>
               </div>
-              <div class="palette-item" data-action="create-message-start" title="消息开始事件">
+              <div class="palette-item" draggable="true" data-action="create-message-start" title="消息开始事件" data-type="消息开始事件" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#28c961" stroke="#28c961" stroke-width="2"/><rect x="8" y="10" width="16" height="12" stroke="#fff" stroke-width="2" fill="none"/></svg>
               </div>
 
               <div class="palette-category">结束事件</div>
-              <div class="palette-item" data-action="create-end-event" title="结束事件">
+              <div class="palette-item" draggable="true" data-action="create-end-event" title="结束事件" data-type="结束事件" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#ff3333" stroke="#333" stroke-width="3"/></svg>
               </div>
-              <div class="palette-item" data-action="create-message-end" title="消息结束事件">
+              <div class="palette-item" draggable="true" data-action="create-message-end" title="消息结束事件" data-type="消息结束事件" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#ff3333" stroke="#333" stroke-width="3"/><rect x="8" y="10" width="16" height="12" stroke="#fff" stroke-width="2" fill="none"/></svg>
               </div>
-              <div class="palette-item" data-action="create-error-end" title="错误结束事件">
+              <div class="palette-item" draggable="true" data-action="create-error-end" title="错误结束事件" data-type="错误结束事件" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#ff3333" stroke="#333" stroke-width="3"/><path d="M16 10 L20 18 L12 18 Z" fill="#fff"/></svg>
               </div>
-              <div class="palette-item" data-action="create-terminate-end" title="终止结束事件">
+              <div class="palette-item" draggable="true" data-action="create-terminate-end" title="终止结束事件" data-type="终止结束事件" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#ff3333" stroke="#333" stroke-width="3"/><circle cx="16" cy="16" r="8" fill="#333"/></svg>
               </div>
             </div>
@@ -204,22 +204,22 @@
           <!-- 任务面板 -->
           <el-collapse-item title="任务 Tasks" name="tasks">
             <div class="palette-group">
-              <div class="palette-item" data-action="create-user-task" title="用户任务">
+              <div class="palette-item" draggable="true" data-action="create-user-task" title="用户任务" data-type="用户任务" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><rect x="2" y="6" width="28" height="20" rx="4" fill="#58a3d9" stroke="#333" stroke-width="1"/><circle cx="16" cy="14" r="4" fill="#fff"/><path d="M8 24 Q16 18 24 24" fill="#fff"/></svg>
               </div>
-              <div class="palette-item" data-action="create-service-task" title="服务任务">
+              <div class="palette-item" draggable="true" data-action="create-service-task" title="服务任务" data-type="服务任务" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><rect x="2" y="6" width="28" height="20" rx="4" fill="#f5c34f" stroke="#333" stroke-width="1"/><circle cx="16" cy="16" r="8" stroke="#333" stroke-width="2" fill="none"/><path d="M16 10 L16 16 L20 16" stroke="#333" stroke-width="2"/></svg>
               </div>
-              <div class="palette-item" data-action="create-script-task" title="脚本任务">
+              <div class="palette-item" draggable="true" data-action="create-script-task" title="脚本任务" data-type="脚本任务" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><rect x="2" y="6" width="28" height="20" rx="4" fill="#78c961" stroke="#333" stroke-width="1"/><text x="6" y="20" font-size="12" fill="#fff">Script</text></svg>
               </div>
-              <div class="palette-item" data-action="create-send-task" title="发送任务">
+              <div class="palette-item" draggable="true" data-action="create-send-task" title="发送任务" data-type="发送任务" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><rect x="2" y="6" width="28" height="20" rx="4" fill="#58a3d9" stroke="#333" stroke-width="1"/><path d="M8 12 L24 12 L24 20 L8 20 Z" fill="#fff"/><path d="M8 12 L16 18 L24 12" fill="none" stroke="#333" stroke-width="1"/></svg>
               </div>
-              <div class="palette-item" data-action="create-receive-task" title="接收任务">
+              <div class="palette-item" draggable="true" data-action="create-receive-task" title="接收任务" data-type="接收任务" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><rect x="2" y="6" width="28" height="20" rx="4" fill="#ffffff" stroke="#333" stroke-width="1"/><path d="M6 10 L12 16 L6 22" stroke="#333" stroke-width="2" fill="none"/><text x="14" y="18" font-size="10">收件</text></svg>
               </div>
-              <div class="palette-item" data-action="create-manual-task" title="手动任务">
+              <div class="palette-item" draggable="true" data-action="create-manual-task" title="手动任务" data-type="手动任务" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><rect x="2" y="6" width="28" height="20" rx="4" fill="#58a3d9" stroke="#333" stroke-width="1"/><text x="6" y="20" font-size="10" fill="#fff">Manual</text></svg>
               </div>
             </div>
@@ -228,16 +228,16 @@
           <!-- 网管面板 -->
           <el-collapse-item title="网关 Gateways" name="gateways">
             <div class="palette-group">
-              <div class="palette-item" data-action="create-exclusive-gateway" title="排他网关 (XOR)">
+              <div class="palette-item" draggable="true" data-action="create-exclusive-gateway" title="排他网关 (XOR)" data-type="排他网关 (XOR)" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" transform="rotate(45 16 16)" fill="#ffab45" stroke="#333" stroke-width="1"/><text x="16" y="18" font-size="14" text-anchor="middle" fill="#333">X</text></svg>
               </div>
-              <div class="palette-item" data-action="create-parallel-gateway" title="并行网关 (AND)">
+              <div class="palette-item" draggable="true" data-action="create-parallel-gateway" title="并行网关 (AND)" data-type="并行网关 (AND)" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" transform="rotate(45 16 16)" fill="#58a3d9" stroke="#333" stroke-width="1"/><text x="16" y="18" font-size="14" text-anchor="middle" fill="#333">+</text></svg>
               </div>
-              <div class="palette-item" data-action="create-inclusive-gateway" title="包容网关 (OR)">
+              <div class="palette-item" draggable="true" data-action="create-inclusive-gateway" title="包容网关 (OR)" data-type="包容网关 (OR)" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" transform="rotate(45 16 16)" fill="#a358d9" stroke="#333" stroke-width="1"/><text x="16" y="18" font-size="14" text-anchor="middle" fill="#333">O</text></svg>
               </div>
-              <div class="palette-item" data-action="create-event-gateway" title="事件网关">
+              <div class="palette-item" draggable="true" data-action="create-event-gateway" title="事件网关" data-type="事件网关" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" transform="rotate(45 16 16)" fill="#ffffff" stroke="#333" stroke-width="1"/><circle cx="16" cy="16" r="8" stroke="#333" stroke-width="1" fill="none"/></svg>
               </div>
             </div>
@@ -246,10 +246,10 @@
           <!-- 数据面板 -->
           <el-collapse-item title="数据 Data" name="data">
             <div class="palette-group">
-              <div class="palette-item" data-action="create-data-object" title="数据对象">
+              <div class="palette-item" draggable="true" data-action="create-data-object" title="数据对象" data-type="数据对象" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><path d="M8 4 L24 4 L24 28 L8 28 Z" fill="#fff" stroke="#333" stroke-width="1"/><path d="M24 4 L24 10 L18 4 Z" fill="#e0e0e0"/></svg>
               </div>
-              <div class="palette-item" data-action="create-data-store" title="数据存储">
+              <div class="palette-item" draggable="true" data-action="create-data-store" title="数据存储" data-type="数据存储" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><ellipse cx="16" cy="8" rx="12" ry="4" fill="#fff" stroke="#333" stroke-width="1"/><path d="M4 8 L4 24 Q4 28 16 28 Q28 28 28 24 L28 8" fill="none" stroke="#333" stroke-width="1"/><ellipse cx="16" cy="24" rx="12" ry="4" fill="#fff" stroke="#333" stroke-width="1"/></svg>
               </div>
             </div>
@@ -258,13 +258,13 @@
           <!-- 连接面板 -->
           <el-collapse-item title="连接 Connectors" name="connectors">
             <div class="palette-group">
-              <div class="palette-item" data-action="create-sequence-flow" title="顺序流">
+              <div class="palette-item" draggable="true" data-action="create-sequence-flow" title="顺序流" data-type="顺序流" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><path d="M6 16 L26 16 M20 10 L26 16 L20 22" stroke="#333" stroke-width="2" fill="none"/></svg>
               </div>
-              <div class="palette-item" data-action="create-message-flow" title="消息流">
+              <div class="palette-item" draggable="true" data-action="create-message-flow" title="消息流" data-type="消息流" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><path d="M4 16 L28 16" stroke="#333" stroke-width="1" stroke-dasharray="4,2"/><circle cx="8" cy="16" r="3" fill="#fff" stroke="#333" stroke-width="1"/><circle cx="24" cy="16" r="3" fill="#fff" stroke="#333" stroke-width="1"/></svg>
               </div>
-              <div class="palette-item" data-action="create-association" title="关联">
+              <div class="palette-item" draggable="true" data-action="create-association" title="关联" data-type="关联" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><path d="M6 16 L26 16" stroke="#333" stroke-width="1" stroke-dasharray="4,4"/></svg>
               </div>
             </div>
@@ -273,13 +273,13 @@
           <!-- 子流程面板 -->
           <el-collapse-item title="子流程 Sub-Process" name="subprocess">
             <div class="palette-group">
-              <div class="palette-item" data-action="create-subprocess" title="子流程">
+              <div class="palette-item" draggable="true" data-action="create-subprocess" title="子流程" data-type="子流程" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><rect x="2" y="6" width="28" height="20" rx="4" fill="#fafafa" stroke="#333" stroke-width="2"/><rect x="8" y="12" width="16" height="8" fill="#ddd"/><text x="22" y="22" font-size="8">+</text></svg>
               </div>
-              <div class="palette-item" data-action="create-transaction" title="事务子流程">
+              <div class="palette-item" draggable="true" data-action="create-transaction" title="事务子流程" data-type="事务子流程" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><rect x="2" y="6" width="28" height="20" rx="4" fill="#fafafa" stroke="#333" stroke-width="2"/><rect x="4" y="8" width="24" height="16" rx="2" fill="none" stroke="#28c961" stroke-width="2" stroke-dasharray="2,2"/></svg>
               </div>
-              <div class="palette-item" data-action="create-event-subprocess" title="事件子流程">
+              <div class="palette-item" draggable="true" data-action="create-event-subprocess" title="事件子流程" data-type="事件子流程" @dragstart="handlePaletteDragStart">
                 <svg viewBox="0 0 32 32"><rect x="2" y="6" width="28" height="20" rx="4" fill="#fafafa" stroke="#333" stroke-width="2"/><circle cx="8" cy="16" r="4" fill="#ff3333" stroke="#333" stroke-width="1"/><text x="22" y="22" font-size="8">+</text></svg>
               </div>
             </div>
@@ -327,7 +327,13 @@
             </el-button>
           </div>
         </div>
-        <div ref="bpmnCanvas" class="bpmn-canvas"></div>
+        <div 
+          ref="bpmnCanvas" 
+          class="bpmn-canvas"
+          @dragover="handleCanvasDragOver"
+          @dragleave="handleCanvasDragLeave"
+          @drop="handleCanvasDrop"
+        ></div>
         <!-- 迷你地图 -->
         <div class="minimap-container" v-show="showMinimap">
           <div ref="minimap" class="minimap"></div>
@@ -438,66 +444,416 @@
     </el-dialog>
 
     <!-- 节点属性对话框 -->
-    <el-dialog v-model="nodePropsVisible" title="节点属性配置" width="700px">
-      <el-form v-if="selectedNode" :model="selectedNode" label-width="110px">
-        <el-form-item label="节点 ID">
-          <el-input v-model="selectedNode.id" disabled>
-            <template #append>
-              <el-button @click="copyToClipboard(selectedNode.id)" title="复制 ID">
-                <el-icon><DocumentCopy /></el-icon>
-              </el-button>
-            </template>
-          </el-input>
-        </el-form-item>
-        <el-form-item label="节点名称">
-          <el-input v-model="selectedNode.name" placeholder="请输入节点名称" />
-        </el-form-item>
-        <el-form-item label="节点类型">
-          <el-tag>{{ getNodeTypeName(selectedNode.type) }}</el-tag>
-        </el-form-item>
-        <el-form-item label="描述/文档">
-          <el-input v-model="selectedNode.documentation" type="textarea" :rows="2" placeholder="节点描述信息" />
-        </el-form-item>
-        <el-form-item v-if="selectedNode.type === 'userTask'" label="处理人类型">
-          <el-select v-model="selectedNode.assigneeType" placeholder="请选择" style="width: 100%">
-            <el-option label="指定用户" value="user" />
-            <el-option label="部门负责人" value="deptManager" />
-            <el-option label="岗位" value="position" />
-            <el-option label="变量" value="variable" />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="selectedNode.type === 'userTask'" label="处理人">
-          <el-input v-model="selectedNode.assignee" placeholder="用户 ID/角色编码/变量名" />
-        </el-form-item>
-        <el-form-item v-if="selectedNode.type === 'userTask'" label="办理表单">
-          <el-select v-model="selectedNode.formKey" placeholder="请选择表单" filterable style="width: 100%" clearable>
-            <el-option v-for="form in flowFormList" :key="form.id" :label="form.formName" :value="form.formCode" />
-          </el-select>
-          <div class="form-tip">用于任务处理时填写数据</div>
-        </el-form-item>
-        <el-form-item v-if="selectedNode.type === 'serviceTask'" label="服务类">
-          <el-input v-model="selectedNode.serviceClass" placeholder="Java 类全限定名" />
-        </el-form-item>
-        <el-form-item v-if="selectedNode.type === 'serviceTask'" label="方法">
-          <el-input v-model="selectedNode.method" placeholder="执行方法名" />
-        </el-form-item>
-        <el-form-item v-if="selectedNode.type === 'serviceTask'" label="结果变量">
-          <el-input v-model="selectedNode.resultVariable" placeholder="存储返回值的变量名" />
-        </el-form-item>
-        
+    <el-dialog v-model="nodePropsVisible" title="节点属性配置" width="750px" top="5vh">
+      <el-tabs v-if="selectedNode" v-model="activeAttrTab" class="node-attr-tabs">
+        <!-- 基础属性 -->
+        <el-tab-pane label="基础属性" name="basic">
+          <el-form :model="selectedNode" label-width="120px" size="default">
+            <el-form-item label="节点 ID">
+              <el-input v-model="selectedNode.id" disabled placeholder="节点唯一标识">
+                <template #append>
+                  <el-tooltip content="复制节点 ID" placement="top">
+                    <el-button @click="copyToClipboard(selectedNode.id)" :icon="DocumentCopy" circle size="small" />
+                  </el-tooltip>
+                </template>
+              </el-input>
+            </el-form-item>
+            <el-form-item label="节点名称" required>
+              <el-input v-model="selectedNode.name" placeholder="请输入节点名称，如：部门经理审批" clearable>
+                <template #prefix>
+                  <el-icon><Edit /></el-icon>
+                </template>
+              </el-input>
+            </el-form-item>
+            <el-form-item label="节点类型">
+              <el-tag :type="getNodeTagType(selectedNode.type)" size="large" effect="plain">
+                <el-icon style="vertical-align: middle; margin-right: 4px">
+                  <component :is="getNodeIcon(selectedNode.type)" />
+                </el-icon>
+                {{ getNodeTypeName(selectedNode.type) }}
+              </el-tag>
+            </el-form-item>
+            <el-form-item label="节点描述">
+              <el-input 
+                v-model="selectedNode.documentation" 
+                type="textarea" 
+                :rows="3" 
+                placeholder="请输入节点描述信息，用于说明该节点的作用" 
+                maxlength="500"
+                show-word-limit
+                clearable
+              />
+            </el-form-item>
+          </el-form>
+        </el-tab-pane>
+
+        <!-- 用户任务属性 -->
+        <el-tab-pane v-if="selectedNode.type === 'userTask'" name="userTask">
+          <template #label>
+            <span>
+              <el-icon><User /></el-icon>
+              任务配置
+            </span>
+          </template>
+          <el-form :model="selectedNode" label-width="120px" size="default">
+            <el-divider title-alignment="left">处理人设置</el-divider>
+            <el-form-item label="处理人类型" required>
+              <el-select v-model="selectedNode.assigneeType" placeholder="请选择处理人类型" style="width: 100%" clearable>
+                <el-option label="👤 指定用户" value="user">
+                  <span style="float: left">👤 指定用户</span>
+                  <span style="float: right; color: #8492a6; font-size: 12px">直接分配给具体人员</span>
+                </el-option>
+                <el-option label="🏢 部门负责人" value="deptManager">
+                  <span style="float: left">🏢 部门负责人</span>
+                  <span style="float: right; color: #8492a6; font-size: 12px">自动获取部门负责人</span>
+                </el-option>
+                <el-option label="💼 岗位/角色" value="position">
+                  <span style="float: left">💼 岗位/角色</span>
+                  <span style="float: right; color: #8492a6; font-size: 12px">按岗位或角色分配</span>
+                </el-option>
+                <el-option label="🔗 流程变量" value="variable">
+                  <span style="float: left">🔗 流程变量</span>
+                  <span style="float: right; color: #8492a6; font-size: 12px">运行时从变量获取</span>
+                </el-option>
+              </el-select>
+            </el-form-item>
+            <el-form-item 
+              v-if="selectedNode.assigneeType === 'user'" 
+              label="指定用户"
+              required
+            >
+              <el-select 
+                v-model="selectedNode.assignee" 
+                placeholder="搜索并选择用户" 
+                filterable 
+                remote 
+                remote-show-suffix
+                :remote-method="searchUsers"
+                :loading="userSearchLoading"
+                style="width: 100%" 
+                clearable
+                multiple
+                :multiple-limit="5">
+                <el-option 
+                  v-for="user in userOptions" 
+                  :key="user.userId" 
+                  :label="user.userName" 
+                  :value="user.userId">
+                  <div style="display: flex; justify-content: space-between; align-items: center">
+                    <span>{{ user.userName }}</span>
+                    <el-tag size="small" type="info">{{ user.deptName || '未知部门' }}</el-tag>
+                  </div>
+                </el-option>
+              </el-select>
+              <div class="form-tip">
+                <el-icon><InfoFilled /></el-icon>
+                支持搜索用户姓名或工号，最多可选择 5 人（会签）
+              </div>
+            </el-form-item>
+            <el-form-item 
+              v-else-if="selectedNode.assigneeType === 'deptManager'" 
+              label="说明"
+            >
+              <el-alert 
+                title="部门负责人" 
+                type="info" 
+                :closable="false"
+                show-icon>
+                <template #default>
+                  系统将自动获取发起人所在部门的负责人作为处理人。如未设置部门负责人，将转交给系统管理员。
+                </template>
+              </el-alert>
+            </el-form-item>
+            <el-form-item 
+              v-else-if="selectedNode.assigneeType === 'position'" 
+              label="岗位/角色编码"
+              required
+            >
+              <el-input 
+                v-model="selectedNode.assignee" 
+                placeholder="请输入岗位或角色编码，如：manager、hr" 
+                clearable>
+                <template #prefix>
+                  <el-icon><Briefcase /></el-icon>
+                </template>
+                <template #append>
+                  <el-button @click="showPositionSelector">选择岗位</el-button>
+                </template>
+              </el-input>
+              <div class="form-tip">
+                <el-icon><InfoFilled /></el-icon>
+                具有该岗位或角色的所有用户都可处理任务
+              </div>
+            </el-form-item>
+            <el-form-item 
+              v-else-if="selectedNode.assigneeType === 'variable'" 
+              label="流程变量名"
+              required
+            >
+              <el-input 
+                v-model="selectedNode.assignee" 
+                placeholder="请输入存储处理人 ID 的变量名，如：approverId" 
+                clearable>
+                <template #prefix>
+                  <el-icon><Link /></el-icon>
+                </template>
+              </el-input>
+              <div class="form-tip">
+                <el-icon><InfoFilled /></el-icon>
+                流程运行时，从指定变量中获取处理人 ID
+              </div>
+            </el-form-item>
+            
+            <el-divider title-alignment="left">表单配置</el-divider>
+            <el-form-item label="办理表单">
+              <el-select 
+                v-model="selectedNode.formKey" 
+                placeholder="请选择任务办理时使用的表单" 
+                filterable 
+                style="width: 100%" 
+                clearable>
+                <el-option 
+                  v-for="form in flowFormList" 
+                  :key="form.id" 
+                  :label="form.formName" 
+                  :value="form.formCode">
+                  <span>{{ form.formName }}</span>
+                  <el-tag size="small" style="margin-left: 8px">{{ form.formCode }}</el-tag>
+                </el-option>
+              </el-select>
+              <div class="form-tip">
+                <el-icon><InfoFilled /></el-icon>
+                用于任务处理时填写数据，不选择则使用默认表单
+              </div>
+            </el-form-item>
+            <el-form-item label="优先级">
+              <el-rate v-model="selectedNode.priority" :max="3" show-text :texts="['普通', '重要', '紧急']" />
+            </el-form-item>
+          </el-form>
+        </el-tab-pane>
+
+        <!-- 服务任务属性 -->
+        <el-tab-pane v-if="selectedNode.type === 'serviceTask'" name="serviceTask">
+          <template #label>
+            <span>
+              <el-icon><Setting /></el-icon>
+              服务配置
+            </span>
+          </template>
+          <el-form :model="selectedNode" label-width="120px" size="default">
+            <el-alert 
+              title="服务任务用于自动执行 Java 代码，无需人工干预" 
+              type="info" 
+              :closable="false"
+              show-icon 
+              style="margin-bottom: 16px" />
+            
+            <el-form-item label="服务类" required>
+              <el-input 
+                v-model="selectedNode.serviceClass" 
+                placeholder="com.example.MyServiceTask" 
+                clearable>
+                <template #prefix>
+                  <el-icon><Class /></el-icon>
+                </template>
+              </el-input>
+              <div class="form-tip">
+                <el-icon><InfoFilled /></el-icon>
+                实现 JavaDelegate 接口的类的全限定名
+              </div>
+            </el-form-item>
+            <el-form-item label="执行方法" required>
+              <el-input 
+                v-model="selectedNode.method" 
+                placeholder="execute" 
+                clearable>
+                <template #prefix>
+                  <el-icon><VideoPlay /></el-icon>
+                </template>
+              </el-input>
+              <div class="form-tip">
+                <el-icon><InfoFilled /></el-icon>
+                要执行的方法名，默认为 execute
+              </div>
+            </el-form-item>
+            <el-form-item label="结果变量">
+              <el-input 
+                v-model="selectedNode.resultVariable" 
+                placeholder="result" 
+                clearable>
+                <template #prefix>
+                  <el-icon><DocumentCopy /></el-icon>
+                </template>
+              </el-input>
+              <div class="form-tip">
+                <el-icon><InfoFilled /></el-icon>
+                存储方法返回值的变量名
+              </div>
+            </el-form-item>
+          </el-form>
+        </el-tab-pane>
+
         <!-- 定时事件配置 -->
-        <el-form-item v-if="selectedNode.type?.includes('Timer')" label="定时表达式">
-          <el-input v-model="selectedNode.timerExpression" placeholder="ISO-8601 或 cron 表达式" />
-        </el-form-item>
-        
-        <!-- 条件表达式 -->
-        <el-form-item v-if="selectedNode.type === 'sequenceFlow'" label="条件表达式">
-          <el-input v-model="selectedNode.conditionExpression" type="textarea" :rows="2" placeholder="${condition}" />
-        </el-form-item>
-      </el-form>
+        <el-tab-pane v-if="selectedNode.type?.includes('Timer')" name="timer">
+          <template #label>
+            <span>
+              <el-icon><Clock /></el-icon>
+              定时配置
+            </span>
+          </template>
+          <el-form :model="selectedNode" label-width="120px" size="default">
+            <el-alert 
+              title="定时事件用于在指定时间触发流程" 
+              type="info" 
+              :closable="false"
+              show-icon 
+              style="margin-bottom: 16px" />
+            
+            <el-form-item label="定时类型">
+              <el-radio-group v-model="selectedNode.timerType" size="default">
+                <el-radio-button label="duration">相对时间</el-radio-button>
+                <el-radio-button label="date">固定时间</el-radio-button>
+                <el-radio-button label="cron">Cron 表达式</el-radio-button>
+              </el-radio-group>
+            </el-form-item>
+            <el-form-item 
+              v-if="selectedNode.timerType === 'duration'" 
+              label="持续时间"
+            >
+              <el-input 
+                v-model="selectedNode.timerExpression" 
+                placeholder="PT1H (1 小时)、P1D (1 天)" 
+                clearable>
+                <template #prefix>
+                  <el-icon><Timer /></el-icon>
+                </template>
+              </el-input>
+              <div class="form-tip">
+                <el-icon><InfoFilled /></el-icon>
+                ISO-8601 格式：PT1H=1 小时，P1D=1 天，PT30M=30 分钟
+              </div>
+            </el-form-item>
+            <el-form-item 
+              v-if="selectedNode.timerType === 'date'" 
+              label="固定时间"
+            >
+              <el-date-picker 
+                v-model="selectedNode.timerExpression" 
+                type="datetime" 
+                placeholder="选择日期时间" 
+                style="width: 100%"
+                format="YYYY-MM-DD HH:mm:ss"
+                value-format="YYYY-MM-DD HH:mm:ss" />
+            </el-form-item>
+            <el-form-item 
+              v-if="selectedNode.timerType === 'cron'" 
+              label="Cron 表达式"
+            >
+              <el-input 
+                v-model="selectedNode.timerExpression" 
+                placeholder="0 0 12 * * ? (每天中午 12 点)" 
+                clearable>
+                <template #prefix>
+                  <el-icon><Calendar /></el-icon>
+                </template>
+              </el-input>
+              <div class="form-tip">
+                <el-icon><InfoFilled /></el-icon>
+                Cron 格式：秒 分 时 日 月 周
+              </div>
+            </el-form-item>
+          </el-form>
+        </el-tab-pane>
+
+        <!-- 条件表达式配置 -->
+        <el-tab-pane v-if="selectedNode.type === 'sequenceFlow'" name="condition">
+          <template #label>
+            <span>
+              <el-icon><Connection /></el-icon>
+              条件配置
+            </span>
+          </template>
+          <el-form :model="selectedNode" label-width="120px" size="default">
+            <el-alert 
+              title="条件表达式用于决定流程走向哪个分支" 
+              type="info" 
+              :closable="false"
+              show-icon 
+              style="margin-bottom: 16px" />
+            
+            <el-form-item label="条件名称">
+              <el-input 
+                v-model="selectedNode.conditionName" 
+                placeholder="如：经理审批通过" 
+                clearable>
+                <template #prefix>
+                  <el-icon><Edit /></el-icon>
+                </template>
+              </el-input>
+            </el-form-item>
+            <el-form-item label="条件表达式" required>
+              <el-input 
+                v-model="selectedNode.conditionExpression" 
+                type="textarea" 
+                :rows="4" 
+                placeholder="${approved == true || days <= 3}" 
+                maxlength="1000"
+                show-word-limit
+                clearable>
+                <template #prefix>
+                  <el-icon><Operator /></el-icon>
+                </template>
+              </el-input>
+              <div class="form-tip">
+                <el-icon><InfoFilled /></el-icon>
+                使用 JUEL 表达式，可引用流程变量。示例：${days <= 3}、${approved == true}
+              </div>
+            </el-form-item>
+          </el-form>
+        </el-tab-pane>
+
+        <!-- 高级属性 -->
+        <el-tab-pane name="advanced">
+          <template #label>
+            <span>
+              <el-icon><MoreFilled /></el-icon>
+              高级设置
+            </span>
+          </template>
+          <el-form :model="selectedNode" label-width="120px" size="default">
+            <el-form-item label="分类">
+              <el-input v-model="selectedNode.category" placeholder="流程分类，用于分组" clearable>
+                <template #prefix>
+                  <el-icon><Folder /></el-icon>
+                </template>
+              </el-input>
+            </el-form-item>
+            <el-form-item label="异步执行">
+              <el-switch v-model="selectedNode.async" active-text="是" inactive-text="否" />
+              <div class="form-tip">
+                <el-icon><InfoFilled /></el-icon>
+                异步执行可提高性能，适用于耗时操作
+              </div>
+            </el-form-item>
+            <el-form-item label="独占">
+              <el-switch v-model="selectedNode.exclusive" active-text="是" inactive-text="否" />
+              <div class="form-tip">
+                <el-icon><InfoFilled /></el-icon>
+                独占模式下，同一时间只有一个实例执行
+              </div>
+            </el-form-item>
+          </el-form>
+        </el-tab-pane>
+      </el-tabs>
+
       <template #footer>
-        <el-button @click="nodePropsVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveNodeProps">保存</el-button>
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <el-button @click="resetNodeProps">重置</el-button>
+          <div>
+            <el-button @click="nodePropsVisible = false">取消</el-button>
+            <el-button type="primary" @click="saveNodeProps" :loading="savingNode">保存</el-button>
+          </div>
+        </div>
       </template>
     </el-dialog>
 
@@ -636,7 +992,24 @@
           </el-table-column>
           <el-table-column label="处理人" width="200">
             <template #default="{ row }">
-              <el-input v-model="row.assignee" placeholder="用户 ID/变量名" />
+              <el-select 
+                v-if="row.assigneeType === 'user'" 
+                v-model="row.assignee" 
+                placeholder="请选择用户" 
+                filterable 
+                style="width: 100%" 
+                clearable>
+                <el-option 
+                  v-for="user in userOptions" 
+                  :key="user.userId" 
+                  :label="user.userName + ' (' + user.deptName + ')'" 
+                  :value="user.userId" />
+              </el-select>
+              <el-input 
+                v-else 
+                v-model="row.assignee" 
+                :placeholder="getAssigneePlaceholder(row.assigneeType)" 
+                clearable />
             </template>
           </el-table-column>
         </el-table>
@@ -1108,27 +1481,26 @@
 import { ref, reactive, onMounted, onBeforeUnmount, watch, computed } from 'vue'
 import { logger } from '@/utils/logger'
 // ========== 导入流程设计器组合式函数模块 ==========
-// 核心组合式函数
 import {
   useBpmnModeler,
   useFlowElements,
   useFlowPersistence,
-  useDashboard,
-  useCollaboration,
-  useComments,
-  useVersion,
+  useFlowForms,
   useFlowStats,
   useExport,
-  useNodeSearch,
-  useContextMenu,
+  useVersion,
+  useTemplate,
   useBatchOperation,
-  useNodeProperties,
   useAutoLayout,
   useSimulation,
-  useTemplate,
-  useFlowForms,
-  useShortcuts
-} from './index.js'
+  useDashboard,
+  useShortcuts,
+  useContextMenu,
+  useCollaboration,
+  useNodeSearch,
+  useNodeProperties,
+  useComments
+} from './composables'
 // 常量
 import { BPMN_ELEMENTS, ACTION_TO_ELEMENT, ACTION_MESSAGES, SKIP_SUCCESS_ACTIONS } from './constants/bpmnElements'
 import { DESIGNER_CONFIG, DEFAULT_SHORTCUTS, PROCESS_CATEGORIES } from './constants/designerConfig'
@@ -1281,6 +1653,64 @@ const {
   clearSelection: clearTaskSelection,
   getFormName
 } = useFlowForms({ bpmnModeler, processInfo })
+
+// 用户搜索相关
+const userOptions = ref([])
+const userSearchLoading = ref(false)
+
+// 搜索用户
+const searchUsers = async (keyword) => {
+  if (!keyword || keyword.length < 1) {
+    userOptions.value = []
+    return
+  }
+  
+  userSearchLoading.value = true
+  try {
+    const request = await import('@/utils/request')
+    const { data } = await request.default.get('/system/user/list', {
+      params: { 
+        pageNum: 1, 
+        pageSize: 20,
+        userName: keyword 
+      }
+    })
+    
+    if (data && data.records) {
+      userOptions.value = data.records.map(user => ({
+        userId: user.userId,
+        userName: user.userName,
+        deptName: user.deptName || '未知部门'
+      }))
+    }
+  } catch (error) {
+    console.error('搜索用户失败:', error)
+  } finally {
+    userSearchLoading.value = false
+  }
+}
+
+// 获取处理人占位符
+const getAssigneePlaceholder = (type) => {
+  const placeholders = {
+    'user': '请选择用户或手动输入 ID',
+    'deptManager': '部门负责人（自动获取）',
+    'position': '岗位编码，如 manager',
+    'variable': '流程变量名，如 approverId'
+  }
+  return placeholders[type] || '请输入'
+}
+
+// 获取处理人提示
+const getAssigneeTip = (type) => {
+  const tips = {
+    'user': '可选择系统用户，也可手动输入用户 ID',
+    'deptManager': '系统将自动获取申请人所在部门的负责人',
+    'position': '请输入岗位编码，系统会查找对应岗位的所有用户',
+    'variable': '请输入流程变量名，运行时从变量中获取处理人 ID'
+  }
+  return tips[type] || ''
+}
 
 
 // ========== 2. UI 状态 ==========
@@ -1491,64 +1921,10 @@ const templateForm = reactive({
 })
 
 
-// BPMN 常用片段库（预定义的标准流程片段）
-const BPMN_FRAGMENTS = {
-  // 审批片段
-  approval: {
-    name: '审批片段',
-    elements: [
-      { type: 'bpmn:UserTask', name: '审批', assigneeType: 'user' },
-      { type: 'bpmn:ExclusiveGateway', name: '审批结果' },
-      { type: 'bpmn:EndEvent', name: '通过' },
-      { type: 'bpmn:EndEvent', name: '拒绝' }
-    ]
-  },
-  // 条件分支片段
-  condition: {
-    name: '条件分支',
-    elements: [
-      { type: 'bpmn:ExclusiveGateway', name: '条件判断' },
-      { type: 'bpmn:UserTask', name: '处理 A' },
-      { type: 'bpmn:UserTask', name: '处理 B' },
-      { type: 'bpmn:ParallelGateway', name: '合并' }
-    ]
-  },
-  // 并行处理片段
-  parallel: {
-    name: '并行处理',
-    elements: [
-      { type: 'bpmn:ParallelGateway', name: '并行分支' },
-      { type: 'bpmn:ServiceTask', name: '服务 A' },
-      { type: 'bpmn:ServiceTask', name: '服务 B' },
-      { type: 'bpmn:ParallelGateway', name: '等待合并' }
-    ]
-  },
-  // 会签片段
-  countSign: {
-    name: '会签片段',
-    elements: [
-      { type: 'bpmn:UserTask', name: '会签', multiInstance: { sequential: false } }
-    ]
-  },
-  // 定时任务片段
-  timerTask: {
-    name: '定时任务',
-    elements: [
-      { type: 'bpmn:StartEvent', name: '定时触发', eventDefinitions: [{ $type: 'bpmn:TimerEventDefinition' }] },
-      { type: 'bpmn:ServiceTask', name: '执行任务' }
-    ]
-  },
-  // 消息通知片段
-  notification: {
-    name: '消息通知',
-    elements: [
-      { type: 'bpmn:ServiceTask', name: '发送邮件' },
-      { type: 'bpmn:SendTask', name: '发送消息' }
-    ]
-  }
-}
-
-
+/**
+ * 流程设计器 - 组合式函数导入优化
+ * 所有 composables 统一从 index.js 导出
+ */
 
 // 流程启动状态
 const launching = ref(false)
@@ -2236,6 +2612,75 @@ const downloadPng = async () => {
 const openNodeProps = () => {
   nodePropsVisible.value = true
 }
+
+// ========== 拖拽功能 ==========
+
+// 处理拖拽开始
+const handlePaletteDragStart = (e) => {
+  const paletteItem = e.target.closest('.palette-item')
+  if (!paletteItem) return
+  
+  const action = paletteItem.getAttribute('data-action')
+  e.dataTransfer.effectAllowed = 'copy'
+  e.dataTransfer.setData('application/x-bpmn-action', action)
+}
+
+// 处理画布拖拽进入
+const handleCanvasDragOver = (e) => {
+  e.preventDefault()
+  e.dataTransfer.dropEffect = 'copy'
+}
+
+// 处理画布拖拽离开
+const handleCanvasDragLeave = (e) => {
+  e.preventDefault()
+}
+
+// 处理画布释放
+const handleCanvasDrop = (e) => {
+  e.preventDefault()
+  
+  if (!bpmnModeler.value) return
+  
+  const action = e.dataTransfer.getData('application/x-bpmn-action')
+  if (!action) return
+  
+  const canvas = bpmnModeler.value.get('canvas')
+  const rootElement = canvas.getRootElement()
+  const viewbox = canvas.viewbox()
+  const scale = viewbox.scale
+  
+  // 计算画布坐标
+  const rect = canvas._container.getBoundingClientRect()
+  const canvasX = ((e.clientX - rect.left) / scale) + viewbox.x
+  const canvasY = ((e.clientY - rect.top) / scale) + viewbox.y
+  
+  // Action 到元素类型映射
+  const actionToTypeMap = {
+    'create-start-event': { type: 'bpmn:StartEvent', name: '开始事件' },
+    'create-end-event': { type: 'bpmn:EndEvent', name: '结束事件' },
+    'create-user-task': { type: 'bpmn:UserTask', name: '用户任务' },
+    'create-service-task': { type: 'bpmn:ServiceTask', name: '服务任务' },
+    'create-script-task': { type: 'bpmn:ScriptTask', name: '脚本任务' },
+    'create-send-task': { type: 'bpmn:SendTask', name: '发送任务' },
+    'create-receive-task': { type: 'bpmn:ReceiveTask', name: '接收任务' },
+    'create-exclusive-gateway': { type: 'bpmn:ExclusiveGateway', name: '排他网关' },
+    'create-parallel-gateway': { type: 'bpmn:ParallelGateway', name: '并行网关' },
+    'create-inclusive-gateway': { type: 'bpmn:InclusiveGateway', name: '包容网关' }
+  }
+  
+  const config = actionToTypeMap[action]
+  if (!config) {
+    ElMessage.warning('未知的操作类型：' + action)
+    return
+  }
+  
+  const modeling = bpmnModeler.value.get('modeling')
+  modeling.createShape({ type: config.type, name: config.name }, { x: canvasX, y: canvasY }, rootElement)
+  ElMessage.success('已添加：' + config.name)
+}
+
+
 
 // 验证流程
 const validateDiagram = async () => {

@@ -13,6 +13,8 @@
         <result property="formType" column="form_type"/>
         <result property="formSchema" column="form_schema"/>
         <result property="formConfig" column="form_config"/>
+        <result property="assigneeType" column="assignee_type"/>
+        <result property="assignee" column="assignee"/>
         <result property="createBy" column="create_by"/>
         <result property="createTime" column="create_time"/>
         <result property="updateBy" column="update_by"/>
@@ -23,8 +25,8 @@
     <sql id="Base_Column_List">
         binding_id, process_definition_key, process_definition_name,
         task_definition_key, task_name, form_key, form_name,
-        form_type, form_schema, form_config, create_by, create_time,
-        update_by, update_time, del_flag
+        form_type, form_schema, form_config, assignee_type, assignee,
+        create_by, create_time, update_by, update_time, del_flag
     </sql>
 
     <select id="selectBindings" resultType="com.micro.platform.system.entity.WorkflowFormBinding">

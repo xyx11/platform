@@ -74,10 +74,15 @@ public class WorkflowController {
             Map<String, Object> map = new HashMap<>();
             map.put("taskId", task.getId());
             map.put("taskName", task.getName());
+            map.put("taskDefinitionKey", task.getTaskDefinitionKey());
             map.put("assignee", task.getAssignee());
+            map.put("assigneeName", ""); // 可从用户服务获取
             map.put("createTime", task.getCreateTime());
             map.put("processInstanceId", task.getProcessInstanceId());
             map.put("processDefinitionId", task.getProcessDefinitionId());
+            map.put("processInstanceName", ""); // 需要从流程实例获取
+            map.put("priority", task.getPriority());
+            map.put("description", task.getDescription());
             return map;
         }).collect(Collectors.toList());
         return Result.success(result);

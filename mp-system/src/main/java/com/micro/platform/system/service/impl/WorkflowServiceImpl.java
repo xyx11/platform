@@ -11,6 +11,7 @@ import org.flowable.engine.repository.ProcessDefinitionQuery;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.task.api.Task;
 import com.micro.platform.common.core.exception.BusinessException;
+import com.micro.platform.common.security.util.SecurityUtil;
 import com.micro.platform.system.service.WorkflowService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,9 +28,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.micro.platform.system.entity.FormDefinition;
+import com.micro.platform.system.entity.SysDept;
+import com.micro.platform.system.entity.SysPost;
+import com.micro.platform.system.entity.SysUser;
 import com.micro.platform.system.entity.WorkflowFormBinding;
 import com.micro.platform.system.mapper.FormDefinitionMapper;
+import com.micro.platform.system.mapper.SysDeptMapper;
+import com.micro.platform.system.mapper.SysPostMapper;
+import com.micro.platform.system.mapper.SysUserMapper;
 import com.micro.platform.system.mapper.WorkflowFormBindingMapper;
 
 /**
@@ -46,33 +54,204 @@ public class WorkflowServiceImpl implements WorkflowService {
     private final RepositoryService repositoryService;
     private final WorkflowFormBindingMapper workflowFormBindingMapper;
     private final FormDefinitionMapper formDefinitionMapper;
+    private final SysDeptMapper sysDeptMapper;
+    private final SysUserMapper sysUserMapper;
+    private final SysPostMapper sysPostMapper;
 
     public WorkflowServiceImpl(RuntimeService runtimeService,
                                TaskService taskService,
                                HistoryService historyService,
                                RepositoryService repositoryService,
                                WorkflowFormBindingMapper workflowFormBindingMapper,
-                               FormDefinitionMapper formDefinitionMapper) {
+                               FormDefinitionMapper formDefinitionMapper,
+                               SysDeptMapper sysDeptMapper,
+                               SysUserMapper sysUserMapper,
+                               SysPostMapper sysPostMapper) {
         this.runtimeService = runtimeService;
         this.taskService = taskService;
         this.historyService = historyService;
         this.repositoryService = repositoryService;
         this.workflowFormBindingMapper = workflowFormBindingMapper;
         this.formDefinitionMapper = formDefinitionMapper;
+        this.sysDeptMapper = sysDeptMapper;
+        this.sysUserMapper = sysUserMapper;
+        this.sysPostMapper = sysPostMapper;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ProcessInstance startProcess(String processDefinitionKey, String businessKey, Map<String, Object> variables) {
         log.info("启动流程：{}, businessKey: {}", processDefinitionKey, businessKey);
-        return runtimeService.startProcessInstanceByKey(processDefinitionKey, businessKey, variables);
+        
+        // 设置启动用户
+        String userId = SecurityUtil.getUserId().toString();
+        if (variables == null) {
+            variables = new HashMap<>();
+        }
+        variables.put("startUserId", userId);
+        
+        // 启动流程
+        ProcessInstance instance = runtimeService.startProcessInstanceByKey(processDefinitionKey, businessKey, variables);
+        
+        // 自动设置第一个用户任务的 assignee
+        autoSetTaskAssignee(instance.getProcessInstanceId(), processDefinitionKey);
+        
+        return instance;
     }
+    
+    /**
+     * 自动设置流程实例中用户任务的 assignee
+     */
+    private void autoSetTaskAssignee(String processInstanceId, String processDefinitionKey) {
+        try {
+            // 查询流程的表单绑定配置
+            List<WorkflowFormBinding> bindings = workflowFormBindingMapper.selectProcessBindings(processDefinitionKey);
+            if (bindings == null || bindings.isEmpty()) {
+                log.debug("未找到流程绑定配置，流程定义Key: {}", processDefinitionKey);
+                return;
+            }
+
+            // 获取当前用户 ID 作为默认 assignee
+            String currentUserId = SecurityUtil.getUserId().toString();
+
+            // 遍历配置，设置任务办理人
+            for (WorkflowFormBinding binding : bindings) {
+                if (binding.getTaskDefinitionKey() != null && binding.getAssignee() != null) {
+                    String assigneeType = binding.getAssigneeType();
+                    String assignee = binding.getAssignee();
+
+                    // 根据 assigneeType 解析实际的 assignee
+                    String actualAssignee = resolveAssignee(assigneeType, assignee, currentUserId);
+
+                    if (actualAssignee != null) {
+                        // 查找该任务节点并设置 assignee
+                        var tasks = taskService.createTaskQuery()
+                                .processInstanceId(processInstanceId)
+                                .taskDefinitionKey(binding.getTaskDefinitionKey())
+                                .list();
+
+                        if (tasks.isEmpty()) {
+                            log.warn("未找到任务节点，流程实例ID: {}，任务定义Key: {}",
+                                    processInstanceId, binding.getTaskDefinitionKey());
+                            continue;
+                        }
+
+                        for (var task : tasks) {
+                            // 避免重复设置
+                            if (task.getAssignee() == null || !task.getAssignee().equals(actualAssignee)) {
+                                taskService.setAssignee(task.getId(), actualAssignee);
+                                log.info("设置任务 {} 的办理人为：{}，流程实例ID: {}",
+                                        task.getName(), actualAssignee, processInstanceId);
+                            } else {
+                                log.debug("任务 {} 已经分配给用户 {}，无需重复设置",
+                                        task.getName(), actualAssignee);
+                            }
+                        }
+                    } else {
+                        log.warn("无法解析任务 {} 的办理人，分配类型：{}，分配值：{}",
+                                binding.getTaskDefinitionKey(), assigneeType, assignee);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.error("自动设置任务办理人失败：{}", e.getMessage(), e);
+        }
+    }
+    
+    /**
+     * 根据 assigneeType 解析实际的处理人 ID
+     */
+    private String resolveAssignee(String assigneeType, String assignee, String currentUserId) {
+        if (assignee == null || assignee.isEmpty()) {
+            return currentUserId; // 默认为当前用户
+        }
+
+        switch (assigneeType) {
+            case "user":
+                // 直接使用配置的用户 ID
+                return assignee;
+            case "deptManager":
+                // 查询部门负责人
+                return getDeptManager(assignee);
+            case "position":
+                // 根据岗位查询用户
+                return getUserByPosition(assignee);
+            case "variable":
+                // 从流程变量中获取（这种情况不在这里处理）
+                return null;
+            default:
+                return assignee;
+        }
+    }
+
+    /**
+     * 获取部门负责人
+     * @param deptId 部门 ID
+     * @return 部门负责人 ID
+     */
+    private String getDeptManager(String deptId) {
+        try {
+            SysDept dept = sysDeptMapper.selectById(deptId);
+            if (dept != null && dept.getLeader() != null && !dept.getLeader().isEmpty()) {
+                // leader 字段存储的是用户 ID
+                return dept.getLeader();
+            }
+        } catch (Exception e) {
+            log.warn("获取部门负责人失败：{}", e.getMessage());
+        }
+        return null;
+    }
+
+/**
+     * 根据岗位获取用户
+     * @param postCode 岗位编码
+     * @return 岗位对应的用户 ID
+     */
+    private String getUserByPosition(String postCode) {
+        try {
+            // 查询岗位信息
+            LambdaQueryWrapper<SysPost> wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(SysPost::getPostCode, postCode)
+                   .eq(SysPost::getStatus, 1) // 只查询正常状态的岗位
+                   .last("LIMIT 1");
+            SysPost post = sysPostMapper.selectOne(wrapper);
+            
+            if (post != null) {
+                // 如果岗位存在，返回岗位 ID 作为标识
+                // 注意：当前系统没有用户 - 岗位关联表，这里返回岗位 ID
+                // 实际项目中应该查询用户 - 岗位关联表获取用户 ID
+                log.warn("岗位 {} 存在，但缺少用户 - 岗位关联配置，返回岗位 ID 作为占位符：{}", postCode, post.getPostId());
+                return post.getPostId().toString();
+            }
+        } catch (Exception e) {
+            log.warn("根据岗位查询用户失败：{}", e.getMessage());
+        }
+        return null;
+    }
+
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ProcessInstance startProcessById(String processDefinitionId, String businessKey, Map<String, Object> variables) {
         log.info("启动流程实例，processDefinitionId: {}, businessKey: {}", processDefinitionId, businessKey);
-        return runtimeService.startProcessInstanceById(processDefinitionId, businessKey, variables);
+
+        // 设置启动用户
+        String userId = SecurityUtil.getUserId().toString();
+        if (variables == null) {
+            variables = new HashMap<>();
+        }
+        variables.put("startUserId", userId);
+
+        // 启动流程
+        ProcessInstance instance = runtimeService.startProcessInstanceById(processDefinitionId, businessKey, variables);
+
+        // 获取流程定义 key
+        String processDefinitionKey = instance.getProcessDefinitionKey();
+
+        // 自动设置第一个用户任务的 assignee
+        autoSetTaskAssignee(instance.getProcessInstanceId(), processDefinitionKey);
+
+        return instance;
     }
 
     @Override
@@ -88,7 +267,37 @@ public class WorkflowServiceImpl implements WorkflowService {
     @Transactional(rollbackFor = Exception.class)
     public void completeTask(String taskId, Map<String, Object> variables) {
         log.info("完成任务：{}", taskId);
+
+        // 获取当前任务信息
+        Task currentTask = taskService.createTaskQuery().taskId(taskId).singleResult();
+        if (currentTask == null) {
+            throw new BusinessException("任务不存在");
+        }
+
+        String processInstanceId = currentTask.getProcessInstanceId();
+        String processDefinitionId = currentTask.getProcessDefinitionId();
+        String processDefinitionKey = extractProcessDefinitionKey(processDefinitionId);
+
+        // 完成任务
         taskService.complete(taskId, variables);
+
+        // 自动设置新创建任务的 assignee
+        autoSetTaskAssignee(processInstanceId, processDefinitionKey);
+    }
+
+    /**
+     * 从流程定义 ID 中提取流程定义 key
+     * 流程定义 ID 格式：key:version:id
+     */
+    private String extractProcessDefinitionKey(String processDefinitionId) {
+        if (processDefinitionId == null || processDefinitionId.isEmpty()) {
+            return null;
+        }
+        int colonIndex = processDefinitionId.indexOf(':');
+        if (colonIndex > 0) {
+            return processDefinitionId.substring(0, colonIndex);
+        }
+        return processDefinitionId;
     }
 
     @Override

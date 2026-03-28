@@ -5,7 +5,7 @@ spring:
   application:
     name: mp-system
   profiles:
-    active: dev
+    active: local
   # 邮件配置
   mail:
     host: smtp.qq.com

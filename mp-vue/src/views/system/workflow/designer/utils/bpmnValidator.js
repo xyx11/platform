@@ -71,6 +71,70 @@ const VALIDATION_RULES = {
       return `发现 ${orphanNodes.length} 个孤立节点：${orphanNodes.join(', ')}`
     }
     return null
+  },
+
+  /**
+   * 检查任务节点配置
+   */
+  checkTaskConfig(xmlDoc) {
+    const userTasks = xmlDoc.getElementsByTagName('bpmn:userTask')
+    const errors = []
+
+    for (let i = 0; i < userTasks.length; i++) {
+      const task = userTasks[i]
+      const name = task.getAttribute('name')
+
+      // 检查任务名称是否为空
+      if (!name || name.trim() === '') {
+        errors.push(`用户任务 ${i+1} 缺少名称`)
+      }
+    }
+
+    // 检查服务任务
+    const serviceTasks = xmlDoc.getElementsByTagName('bpmn:serviceTask')
+    for (let i = 0; i < serviceTasks.length; i++) {
+      const task = serviceTasks[i]
+      const name = task.getAttribute('name')
+      const implementation = task.getAttribute('implementation')
+
+      if (!name || name.trim() === '') {
+        errors.push(`服务任务 ${i+1} 缺少名称`)
+      }
+
+      // 检查实现类型
+      if (!implementation || implementation.trim() === '') {
+        errors.push(`服务任务 ${i+1} 缺少实现类型`)
+      }
+    }
+
+    return errors.length > 0 ? errors.join('; ') : null
+  },
+
+  /**
+   * 检查流程变量
+   */
+  checkProcessVariables(xmlDoc) {
+    const process = xmlDoc.getElementsByTagName('bpmn:process')[0]
+    if (!process) return null
+
+    const variables = process.getElementsByTagName('bpmn:variable')
+    const errors = []
+
+    for (let i = 0; i < variables.length; i++) {
+      const variable = variables[i]
+      const name = variable.getAttribute('name')
+      const type = variable.getAttribute('type')
+
+      if (!name || name.trim() === '') {
+        errors.push(`流程变量 ${i+1} 缺少名称`)
+      }
+
+      if (!type || type.trim() === '') {
+        errors.push(`流程变量 ${i+1} 缺少类型`)
+      }
+    }
+
+    return errors.length > 0 ? errors.join('; ') : null
   }
 }
 
@@ -101,6 +165,24 @@ function hasOutgoing(flows, id) {
  * @returns {{ valid: boolean, errors: string[], warnings: string[] }} 验证结果
  */
 export function validateBpmn(xml, options = {}) {
+  // 输入验证
+  if (!xml || typeof xml !== 'string') {
+    return {
+      valid: false,
+      errors: ['无效的 BPMN XML 数据'],
+      warnings: []
+    }
+  }
+
+  // 限制输入大小
+  if (xml.length > 1000000) { // 1MB 限制
+    return {
+      valid: false,
+      errors: ['BPMN XML 数据过大'],
+      warnings: []
+    }
+  }
+
   const result = {
     valid: true,
     errors: [],
@@ -115,7 +197,9 @@ export function validateBpmn(xml, options = {}) {
     const parseError = xmlDoc.getElementsByTagName('parsererror')[0]
     if (parseError) {
       result.valid = false
-      result.errors.push('XML 解析失败：' + parseError.textContent)
+      // 更详细的错误信息
+      const errorMsg = parseError.textContent
+      result.errors.push(`XML 解析失败: ${errorMsg.substring(0, 100)}.`)
       return result
     }
 
@@ -141,9 +225,24 @@ export function validateBpmn(xml, options = {}) {
       }
     }
 
+    // 检查任务配置
+    const taskError = VALIDATION_RULES.checkTaskConfig(xmlDoc)
+    if (taskError) {
+      result.errors.push(taskError)
+      result.valid = false
+    }
+
+    // 检查流程变量
+    const variableError = VALIDATION_RULES.checkProcessVariables(xmlDoc)
+    if (variableError) {
+      result.errors.push(variableError)
+      result.valid = false
+    }
+
   } catch (e) {
     result.valid = false
     result.errors.push('BPMN 验证失败：' + e.message)
+    logger.error('BPMN 验证失败:', e)
   }
 
   return result

@@ -53,16 +53,36 @@ export default defineConfig({
     }
   },
   build: {
-    rollupOptions: { external: ['bpmn-js/lib/Modeler', 'bpmn-js/dist/assets/diagram-js.css', 'bpmn-js/dist/assets/bpmn-font/css/bpmn.css', 'bpmn-js/dist/assets/bpmn-font/css/bpmn-codes.css'],
+    rollupOptions: { 
+      external: ['bpmn-js/lib/Modeler', 'bpmn-js/dist/assets/diagram-js.css', 'bpmn-js/dist/assets/bpmn-font/css/bpmn.css', 'bpmn-js/dist/assets/bpmn-font/css/bpmn-codes.css'],
       output: {
         manualChunks: {
           'vendor-vue': ['vue', 'vue-router', 'pinia'],
           'vendor-element': ['element-plus'],
-          'vendor-echarts': ['echarts']
+          'vendor-echarts': ['echarts'],
+          'vendor-utils': ['axios', 'dayjs', 'lodash-es']
         }
       }
     },
-    chunkSizeWarningLimit: 2000
+    chunkSizeWarningLimit: 1500,
+    minify: 'terser',
+    terserOptions: {
+      compress: {
+        drop_console: true,
+        drop_debugger: true,
+        pure_funcs: ['console.log', 'console.info']
+      }
+    },
+    rollupOptions: {
+      output: {
+        entryFileNames: 'assets/[name].[hash].js',
+        chunkFileNames: 'assets/[name].[hash].js',
+        assetFileNames: 'assets/[name].[hash].[ext]'
+      }
+    },
+    target: 'es2015',
+    cssCodeSplit: true,
+    assetsInlineLimit: 4096
   },
   optimizeDeps: {
     include: [

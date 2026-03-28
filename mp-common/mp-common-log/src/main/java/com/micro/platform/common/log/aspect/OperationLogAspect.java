@@ -28,7 +28,7 @@ import java.util.Map;
 /**
  * 操作日志切面
  */
-@Component
+@Component("logOperationLogAspect")
 @Aspect
 public class OperationLogAspect {
 

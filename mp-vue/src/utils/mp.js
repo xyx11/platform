@@ -420,28 +420,6 @@ export function treeToArray(tree, childrenKey = 'children') {
 }
 
 /**
- * 树形转数组
- * @param {Array} tree - 树形数组
- * @param {string} childrenKey - 子节点键
- * @returns {Array} 扁平数组
- */
-export function treeToArray(tree, childrenKey = 'children') {
-  const result = []
-
-  function traverse(nodes) {
-    nodes.forEach(node => {
-      const { [childrenKey]: children, ...rest } = node
-      result.push(rest)
-      if (children && children.length) {
-        traverse(children)
-      }
-    })
-  }
-
-  traverse(tree)
-  return result
-}
-
 /**
  * 本地存储工具
  */

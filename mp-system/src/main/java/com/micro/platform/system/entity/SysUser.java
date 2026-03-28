@@ -120,8 +120,4 @@ public class SysUser implements Serializable {
      */
     @TableField(exist = false)
     private List<Long> roleIds;
-
-    public List<Long> getRoleIds() {
-        return roleIds;
-    }
 }

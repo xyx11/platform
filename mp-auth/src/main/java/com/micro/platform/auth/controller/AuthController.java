@@ -39,40 +39,70 @@ public class AuthController {
     @OperationLog(module = "认证管理", type = OperationType.LOGIN, description = "用户登录")
     @PostMapping("/login")
     public Result<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
-        return Result.success(authService.login(request));
+        try {
+            // 增加额外校验
+            if (request == null) {
+                return Result.error("登录信息不能为空");
+            }
+            if (request.getUsername() == null || request.getUsername().trim().isEmpty()) {
+                return Result.error("用户名不能为空");
+            }
+            if (request.getPassword() == null || request.getPassword().trim().isEmpty()) {
+                return Result.error("密码不能为空");
+            }
+            return Result.success(authService.login(request));
+        } catch (Exception e) {
+            return Result.error("登录失败: " + e.getMessage());
+        }
     }
 
     @Operation(summary = "用户登出")
     @OperationLog(module = "认证管理", type = OperationType.LOGOUT, description = "用户登出")
     @PostMapping("/logout")
     public Result<Void> logout() {
-        authService.logout();
-        return Result.success();
+        try {
+            authService.logout();
+            return Result.success();
+        } catch (Exception e) {
+            return Result.error("登出失败: " + e.getMessage());
+        }
     }
 
     @Operation(summary = "刷新 Token")
     @PostMapping("/refresh")
     public Result<String> refresh(@RequestParam String refreshToken) {
-        return Result.success(authService.refreshToken(refreshToken));
+        try {
+            return Result.success(authService.refreshToken(refreshToken));
+        } catch (Exception e) {
+            return Result.error("刷新Token失败: " + e.getMessage());
+        }
     }
 
     @Operation(summary = "发送找回密码验证码")
     @OperationLog(module = "认证管理", type = OperationType.OTHER, description = "发送找回密码验证码")
     @PostMapping("/reset-password/code")
     public Result<Void> sendResetPasswordCode(@RequestBody Map<String, String> params) {
-        String phone = params.get("phone");
-        authService.sendResetPasswordCode(phone);
-        return Result.success();
+        try {
+            String phone = params.get("phone");
+            authService.sendResetPasswordCode(phone);
+            return Result.success();
+        } catch (Exception e) {
+            return Result.error("发送验证码失败: " + e.getMessage());
+        }
     }
 
     @Operation(summary = "重置密码")
     @OperationLog(module = "认证管理", type = OperationType.UPDATE, description = "重置密码")
     @PostMapping("/reset-password")
     public Result<Void> resetPassword(@RequestBody Map<String, String> params) {
-        String phone = params.get("phone");
-        String code = params.get("code");
-        String newPassword = params.get("newPassword");
-        authService.resetPassword(phone, code, newPassword);
-        return Result.success();
+        try {
+            String phone = params.get("phone");
+            String code = params.get("code");
+            String newPassword = params.get("newPassword");
+            authService.resetPassword(phone, code, newPassword);
+            return Result.success();
+        } catch (Exception e) {
+            return Result.error("重置密码失败: " + e.getMessage());
+        }
     }
 }

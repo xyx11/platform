@@ -163,6 +163,18 @@ const routes = [
         meta: { title: '流程定义', icon: 'Flowchart' }
       },
       {
+        path: 'workflow-task',
+        name: 'WorkflowTask',
+        component: () => import('@/views/system/workflow-task/index.vue'),
+        meta: { title: '我的待办', icon: 'DocumentChecked' }
+      },
+      {
+        path: 'start-process',
+        name: 'StartProcess',
+        component: () => import('@/views/system/start-process/index.vue'),
+        meta: { title: '发起新流程', icon: 'VideoPlay' }
+      },
+      {
         path: 'process-instance',
         name: 'ProcessInstance',
         component: () => import('@/views/system/process-instance/index.vue'),

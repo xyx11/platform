@@ -97,5 +97,4 @@ public class SysDept implements Serializable {
      */
     @TableField(exist = false)
     private List<SysDept> children;
-    public List<SysDept> getChildren() { return children; }
 }

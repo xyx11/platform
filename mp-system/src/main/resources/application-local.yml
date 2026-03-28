@@ -23,25 +23,36 @@ spring:
     port: 6379
     database: 0
     timeout: 5000ms
+    lettuce:
+      pool:
+        max-active: 20
+        max-idle: 10
+        min-idle: 5
+        max-wait: 3000ms
+      cluster:
+        refresh:
+          adaptive: true
+          period: 60000
   datasource:
     dynamic:
       primary: master
       strict: false
       druid:
-        initial-size: 5
-        min-idle: 5
-        max-active: 20
-        max-wait: 60000
-        time-between-eviction-runs-millis: 60000
+        initial-size: 10
+        min-idle: 10
+        max-active: 50
+        max-wait: 30000
+        time-between-eviction-runs-millis: 30000
         min-evictable-idle-time-millis: 300000
         validation-query: SELECT 1
         test-while-idle: true
         test-on-borrow: false
         test-on-return: false
         pool-prepared-statements: true
-        max-pool-prepared-statement-per-connection-size: 20
+        max-pool-prepared-statement-per-connection-size: 50
         filters: stat,wall,slf4j
-        connection-properties: druid.stat.mergeSql=true;druid.stat.slowSqlMillis=5000
+        connection-properties: druid.stat.mergeSql=true;druid.stat.slowSqlMillis=2000
+        use-global-data-source: true
       datasource:
         master:
           driver-class-name: com.mysql.cj.jdbc.Driver
@@ -54,7 +65,9 @@ mybatis-plus:
   type-aliases-package: com.micro.platform.system.entity
   configuration:
     map-underscore-to-camel-case: true
-    cache-enabled: false
+    cache-enabled: true
+    local-cache-scope: session
+    jdbc-type-for-null: 'NULL'
     log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
   global-config:
     db-config:
@@ -92,6 +105,9 @@ knife4j:
 logging:
   level:
     root: INFO
-    com.micro.platform: DEBUG
-    com.micro.platform.**.mapper: DEBUG
-    cn.dev33.satoken: DEBUG
+    com.micro.platform: INFO
+    com.micro.platform.**.mapper: WARN
+    cn.dev33.satoken: INFO
+    com.alibaba.druid.pool: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %highlight(%-5level) %cyan([%thread]) %magenta([%15.15t]) %green([%40.40c{1.}]) %yellow([%4L]) %msg%n"

@@ -1,2 +1,3 @@
 com/micro/platform/common/redis/util/RedisUtil.class
+com/micro/platform/common/redis/util/RedisDistributedLock.class
 com/micro/platform/common/redis/config/RedisAutoConfiguration.class

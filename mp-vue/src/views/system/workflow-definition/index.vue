@@ -29,6 +29,9 @@
             </el-select>
             <el-button type="primary" @click="search">搜索</el-button>
             <el-button @click="resetSearch">重置</el-button>
+            <el-button type="success" @click="goStartProcess">
+              <el-icon><VideoPlay /></el-icon> 发起流程
+            </el-button>
             <el-button type="primary" @click="handleDeploy">部署流程</el-button>
             <el-button @click="refresh">刷新</el-button>
           </div>
@@ -196,9 +199,9 @@
 </template>
 
 <script setup name="WorkflowDefinition">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, getCurrentInstance } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { UploadFilled } from '@element-plus/icons-vue'
+import { UploadFilled, VideoPlay } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 
 const loading = ref(false)
@@ -221,6 +224,7 @@ const searchForm = reactive({
   category: ''
 })
 
+const { proxy } = getCurrentInstance()
 const deployFormRef = ref(null)
 const uploadRef = ref(null)
 const deployForm = reactive({
@@ -407,6 +411,11 @@ const handleDelete = (row) => {
       ElMessage.error('删除失败：' + error.message)
     }
   }).catch(() => {})
+}
+
+// 跳转到发起流程页面
+const goStartProcess = () => {
+  proxy.$router.push('/system/start-process')
 }
 
 // 刷新

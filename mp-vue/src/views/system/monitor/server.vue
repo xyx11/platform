@@ -232,16 +232,6 @@ const systemInfo = reactive({
   timezone: ''
 })
 
-const formatBytes = (bytes, unit = 'B') => {
-  if (bytes === null || bytes === undefined || bytes === 0) return '0 ' + unit
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
-  if (unit === 'GB') {
-    return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB'
-  }
-  const i = Math.floor(Math.log(bytes) / Math.log(1024))
-  return (bytes / Math.pow(1024, i)).toFixed(2) + ' ' + sizes[i]
-}
-
 const getMemoryTagType = (usage) => {
   if (usage < 60) return 'success'
   if (usage < 80) return 'warning'

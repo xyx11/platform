@@ -22,6 +22,10 @@ export class FlowStatistics {
     this.inclusiveGateways = 0
     this.subProcesses = 0
     this.dataObjects = 0
+    this.processVariables = 0
+    this.taskVariables = 0
+    this.executionPaths = 0
+    this.averagePathLength = 0
   }
 }
 
@@ -58,6 +62,12 @@ export function countFlowElements(xmlDoc) {
 
   // 统计连线
   stats.totalFlows = xmlDoc.getElementsByTagName('bpmn:sequenceFlow').length
+
+  // 统计流程变量
+  const process = xmlDoc.getElementsByTagName('bpmn:process')[0]
+  if (process) {
+    stats.processVariables = process.getElementsByTagName('bpmn:variable').length
+  }
 
   // 计算总节点数
   stats.totalNodes =
@@ -113,6 +123,13 @@ export function calculateComplexity(stats) {
   if (stats.startEvents === 1) score += 15
   if (stats.endEvents >= 1) score += 15
 
+  // 流程变量复杂度（最多 10 分）
+  if (stats.processVariables <= 5) {
+    score += 10
+  } else if (stats.processVariables <= 10) {
+    score += 5
+  }
+
   return score
 }
 
@@ -130,6 +147,21 @@ export function getComplexityLevel(score) {
     return { text: '一般', status: 'warning' }
   } else {
     return { text: '复杂', status: 'error' }
+  }
+}
+
+/**
+ * 获取复杂度评价
+ */
+function getComplexityComment(score) {
+  if (score >= 80) {
+    return '流程结构清晰，复杂度适中'
+  } else if (score >= 60) {
+    return '流程结构合理，可适当简化'
+  } else if (score >= 40) {
+    return '流程较为复杂，建议优化结构'
+  } else {
+    return '流程复杂度过高，强烈建议简化'
   }
 }
 
@@ -166,21 +198,6 @@ export function getFlowStatistics(xml) {
 }
 
 /**
- * 获取复杂度评价
- */
-function getComplexityComment(score) {
-  if (score >= 80) {
-    return '流程结构清晰，复杂度适中'
-  } else if (score >= 60) {
-    return '流程结构合理，可适当简化'
-  } else if (score >= 40) {
-    return '流程较为复杂，建议优化结构'
-  } else {
-    return '流程复杂度过高，强烈建议简化'
-  }
-}
-
-/**
  * 获取节点类型统计
  * @param {string} xml - BPMN XML 字符串
  * @returns {Object} 各类型节点数量
@@ -206,4 +223,19 @@ export function getNodeTypeStats(xml) {
     result[name] = xmlDoc.getElementsByTagName(tag).length
   }
   return result
+}
+
+/**
+ * 计算执行路径数量
+ * @param {Document} xmlDoc - BPMN XML 文档
+ * @returns {number} 执行路径数量
+ */
+export function calculateExecutionPaths(xmlDoc) {
+  // 简化计算：基于网关数量估算执行路径数
+  const exclusiveGateways = xmlDoc.getElementsByTagName('bpmn:exclusiveGateway').length
+  const parallelGateways = xmlDoc.getElementsByTagName('bpmn:parallelGateway').length
+  const inclusiveGateways = xmlDoc.getElementsByTagName('bpmn:inclusiveGateway').length
+
+  // 假设每个网关可能产生 2-3 条路径
+  return (exclusiveGateways + parallelGateways + inclusiveGateways) * 2
 }
