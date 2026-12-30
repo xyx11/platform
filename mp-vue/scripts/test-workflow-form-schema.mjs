@@ -1614,7 +1614,10 @@ assert.ok(builderSource.includes('ref="paletteSearchInput"') &&
   builderSource.includes('const paletteSearchInput = ref(null)') &&
   shortcutSection.includes("key === 'k'") &&
   shortcutSection.includes("event.key === '/'") &&
-  shortcutSection.includes('paletteSearchInput.value?.focus()'),
+  shortcutSection.includes('focusPaletteSearch()') &&
+  builderSource.includes('function focusPaletteSearch()') &&
+  builderSource.includes('paletteSearchInput.value?.select?.()') &&
+  builderSource.includes("event.target === paletteSearchInput.value?.input"),
   'palette search must be reachable by Ctrl/Cmd+K or slash without stealing keys from editable fields')
 assert.ok(builderSource.includes("const paletteActiveType = ref('')") &&
   builderSource.includes('const filteredPaletteItems = computed') &&

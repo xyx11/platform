@@ -2057,6 +2057,13 @@ function isBlockingOverlayOpen() {
   return Array.from(document.querySelectorAll('.el-overlay')).some(overlay => overlay.getClientRects().length > 0)
 }
 
+function focusPaletteSearch() {
+  paletteSearchInput.value?.focus()
+  // A repeated Ctrl/Cmd+K or "/" should let the next query replace the old
+  // one directly instead of appending to it.
+  nextTick(() => paletteSearchInput.value?.select?.())
+}
+
 function handleStudioShortcut(event) {
   if (isBlockingOverlayOpen()) return
   const modifier = event.metaKey || event.ctrlKey
@@ -2089,9 +2096,17 @@ function handleStudioShortcut(event) {
   }
   if (!event.altKey && !event.shiftKey &&
       ((modifier && key === 'k') || (!modifier && event.key === '/'))) {
-    if (isEditableTarget(event.target)) return
+    if (isEditableTarget(event.target)) {
+      // Ctrl/Cmd+K on the palette search box itself should behave like a
+      // command palette: select the existing query for immediate replacement.
+      if (modifier && event.target === paletteSearchInput.value?.input) {
+        event.preventDefault()
+        paletteSearchInput.value?.select?.()
+      }
+      return
+    }
     event.preventDefault()
-    paletteSearchInput.value?.focus()
+    focusPaletteSearch()
     return
   }
   if (!modifier && (key === 'delete' || key === 'backspace') &&

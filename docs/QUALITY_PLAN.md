@@ -3,6 +3,33 @@
 更新时间：2026-12-30
 状态：持续迭代中
 
+## 第 163 轮（再次按搜索快捷键会选中旧查询，便于直接输入新搜索）
+
+- 问题：组件库搜索的 Ctrl/⌘+K 与 `/` 只会 `focus()` 输入框，焦点虽然
+  回来，但已有查询只是插入点；再次键入会把新关键字接在旧查询后面。
+  对已经筛选到 5 项的“日期”查询，按 Ctrl+K 时 `selectionStart =
+  selectionEnd = 2`，要继续找“数字”得先手动全选或删空。
+- 新增 `focusPaletteSearch()`：`focus()` 后在 `nextTick` 调用
+  ElInput 暴露的 `select()`；全局 Ctrl/⌘+K 和 `/` 都走这个入口。
+  如果焦点本来就在搜索输入框里，再按 Ctrl/⌘+K 也改为选中已有查询
+  （`event.target === paletteSearchInput.value?.input`）；而普通 `/`
+  在输入框里仍按正常字符输入，不抢按键。
+- `test-workflow-form-schema.mjs` 增加 `focusPaletteSearch()` 契约和
+  “再次 Ctrl/⌘+K 选中当前查询”的分支断言；`test:workflow-forms`、
+  19 条 route permission、`test:web-performance` 与 `npm run build`
+  （5.69 秒，入口 `assets/index.B9XbcNg9.js`）通过。
+- host Chrome 9331：输入“日期”（5 项）后点击字段卡让搜索失焦，按
+  Ctrl+K 后 `active=true, value=日期, selection=0..2`；直接输入“数字”
+  查询变为“数字”（2 项）而不是“日期数字”。用 `/` 从页面空白处聚焦
+  同样全选 0..2；搜索框内再按 Ctrl+K 仍是 0..2。
+  `exceptions=[]`、`httpFailures=[]`。截图：
+  `screenshots/form-studio-163-repeat-shortcut-select.png`。
+- 已重建前端镜像并 rollout（pod `micro-frontend-7d84db97fb-6mn96`，
+  18080 入口 `assets/index.B9XbcNg9.js`）；在 production build DOM
+  复验 Ctrl+K 选中旧查询、输入“数字”替换为 2 项结果，以及 `/` 与
+  搜索框内再次 Ctrl+K 均选择 0..2。`exceptions=[]`、`httpFailures=[]`。
+  截图：`screenshots/form-studio-163-repeat-shortcut-select-k8s.png`。
+
 ## 第 162 轮（组件库卡片收敛为一个 Tab 停靠点并支持方向键选择）
 
 - 基线：69 张组件库卡片全部是独立 tabindex=0 的按钮，从搜索框按 Tab
