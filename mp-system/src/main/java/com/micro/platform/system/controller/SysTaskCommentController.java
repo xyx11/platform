@@ -1,5 +1,6 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.micro.platform.common.core.result.Result;
 import com.micro.platform.common.log.annotation.OperationLog;
 import com.micro.platform.common.log.annotation.OperationType;
@@ -7,7 +8,6 @@ import com.micro.platform.system.entity.SysTaskComment;
 import com.micro.platform.system.service.SysTaskCommentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -40,7 +40,7 @@ public class SysTaskCommentController {
 
     @Operation(summary = "添加评论")
     @OperationLog(module = "任务评论", type = OperationType.INSERT, description = "添加评论")
-    @PreAuthorize("hasAuthority('system:todo:edit')")
+    @SaCheckPermission("system:todo:edit")
     @PostMapping
     public Result<SysTaskComment> add(@RequestBody SysTaskComment comment) {
         return Result.success(sysTaskCommentService.addComment(comment));
@@ -48,7 +48,7 @@ public class SysTaskCommentController {
 
     @Operation(summary = "修改评论")
     @OperationLog(module = "任务评论", type = OperationType.UPDATE, description = "修改评论")
-    @PreAuthorize("hasAuthority('system:todo:edit')")
+    @SaCheckPermission("system:todo:edit")
     @PutMapping
     public Result<Void> edit(@RequestBody SysTaskComment comment) {
         sysTaskCommentService.updateComment(comment);
@@ -57,7 +57,7 @@ public class SysTaskCommentController {
 
     @Operation(summary = "删除评论")
     @OperationLog(module = "任务评论", type = OperationType.DELETE, description = "删除评论")
-    @PreAuthorize("hasAuthority('system:todo:remove')")
+    @SaCheckPermission("system:todo:remove")
     @DeleteMapping("/{id}")
     public Result<Void> remove(@PathVariable Long id) {
         sysTaskCommentService.deleteComment(id);

@@ -24,9 +24,9 @@
         <el-table-column label="文件名" min-width="200">
           <template #default="{ row }">
             <el-icon :size="20" style="vertical-align: middle; margin-right: 8px;">
-              <component :is="getFileIcon(row.fileName)" />
+              <component :is="getFileIcon(row.originalName || row.fileName)" />
             </el-icon>
-            {{ row.fileName }}
+            {{ row.originalName || row.fileName }}
           </template>
         </el-table-column>
         <el-table-column prop="fileSize" label="文件大小" width="120">
@@ -78,7 +78,7 @@ const pagination = reactive({
 })
 
 const uploadUrl = computed(() => {
-  return request.defaults.baseURL + '/common/upload'
+  return request.defaults.baseURL + '/system/file/upload'
 })
 
 const uploadHeaders = computed(() => {
@@ -138,20 +138,21 @@ const handleSelectionChange = (selection) => {
 
 // 下载文件
 const handleDownload = (row) => {
-  request.get(`/common/download/${row.fileName}`, { responseType: 'blob' }).then(response => {
+  request.get(`/system/file/${row.fileId}/download`, {}, { responseType: 'blob' }).then(response => {
     const url = window.URL.createObjectURL(new Blob([response]))
     const link = document.createElement('a')
     link.href = url
-    link.setAttribute('download', row.fileName)
+    link.setAttribute('download', row.originalName || row.fileName)
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
+    window.URL.revokeObjectURL(url)
   })
 }
 
 // 删除文件
 const handleDelete = (row) => {
-  ElMessageBox.confirm(`确认删除文件 "${row.fileName}" 吗？`, '警告', {
+  ElMessageBox.confirm(`确认删除文件 "${row.originalName || row.fileName}" 吗？`, '警告', {
     type: 'warning'
   }).then(() => {
     request.delete(`/system/file/${row.fileId}`).then(() => {
@@ -166,7 +167,7 @@ const handleBatchDelete = () => {
   ElMessageBox.confirm(`确认删除选中的 ${selectedFiles.value.length} 个文件吗？`, '警告', {
     type: 'warning'
   }).then(() => {
-    request.delete('/system/file/batch/' + selectedFiles.value.join(',')).then(() => {
+    request.delete('/system/file/batch', { data: selectedFiles.value }).then(() => {
       ElMessage.success('删除成功')
       getFileList()
     })

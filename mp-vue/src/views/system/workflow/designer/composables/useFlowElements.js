@@ -40,7 +40,15 @@ export function useFlowElements(bpmnModeler) {
     const rootElement = canvas.getRootElement()
 
     const shape = { type, name, ...extraProps }
-    modeling.createShape(shape, position, rootElement)
+    const element = modeling.createShape(shape, position, rootElement)
+
+    // 添加创建元素的视觉反馈
+    if (element) {
+      const selection = bpmnModeler.value.get('selection')
+      selection.select(element)
+    }
+
+    return element
   }
 
   /**
@@ -68,15 +76,49 @@ export function useFlowElements(bpmnModeler) {
     }
 
     try {
-      createBpmnElement(config.type, config.name, position, config)
+      const element = createBpmnElement(config.type, config.name, position, config)
 
       // 显示成功提示（连接类操作除外）
       if (!SKIP_SUCCESS_ACTIONS.includes(action)) {
-        ElMessage.success('已添加元素')
+        ElMessage.success({
+          message: '已添加 ' + config.name,
+          duration: 1500,
+          showClose: true
+        })
+      }
+
+      // 元素创建后自动选中
+      if (element && bpmnModeler.value) {
+        const selection = bpmnModeler.value.get('selection')
+        selection.select(element)
       }
     } catch (err) {
       logger.error('创建元素失败:', err)
       ElMessage.error('创建元素失败：' + err.message)
+    }
+  }
+
+  /**
+   * 处理拖拽创建元素
+   */
+  const handleDragCreate = (elementData, position) => {
+    if (!bpmnModeler.value) return
+
+    try {
+      const element = createBpmnElement(elementData.type, elementData.name, position, elementData)
+
+      // 添加拖拽反馈
+      ElMessage.success({
+        message: '元素已拖拽创建',
+        duration: 1000,
+        showClose: true
+      })
+
+      return element
+    } catch (err) {
+      logger.error('拖拽创建元素失败:', err)
+      ElMessage.error('拖拽创建元素失败：' + err.message)
+      return null
     }
   }
 
@@ -199,6 +241,31 @@ export function useFlowElements(bpmnModeler) {
       updates.conditionExpression = { body: nodeData.conditionExpression }
     }
 
+    // 增加对更多 BPMN 元素属性的支持
+    if (nodeData.type?.includes('Task') || nodeData.type?.includes('Gateway')) {
+      // 为任务和网关添加更多通用属性
+      if (nodeData.isAsync !== undefined) {
+        updates.isAsync = nodeData.isAsync
+      }
+      if (nodeData.priority) {
+        updates.priority = nodeData.priority
+      }
+    }
+
+    // 处理子流程属性
+    if (nodeData.type?.includes('SubProcess')) {
+      if (nodeData.triggeredByEvent !== undefined) {
+        updates.triggeredByEvent = nodeData.triggeredByEvent
+      }
+    }
+
+    // 处理流程属性
+    if (nodeData.type === 'bpmn:Process') {
+      if (nodeData.executable !== undefined) {
+        updates.executable = nodeData.executable
+      }
+    }
+
     modeling.updateProperties(element, updates)
     return true
   }
@@ -236,6 +303,7 @@ export function useFlowElements(bpmnModeler) {
 
     // 方法
     handlePaletteClick,
+    handleDragCreate,
     deleteSelected,
     undo,
     redo,

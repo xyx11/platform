@@ -1,0 +1,43 @@
+# 健康检查配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  endpoint:
+    health:
+      enabled: true
+      show-details: always
+      status:
+        http-mapping:
+          DOWN: 503
+          OUT_OF_SERVICE: 503
+          UP: 200
+  health:
+    redis:
+      enabled: true
+    db:
+      enabled: true
+    disk-space:
+      enabled: true
+    mail:
+      enabled: false
+  info:
+    git:
+      enabled: true
+    java:
+      enabled: true
+    os:
+      enabled: true
+  metrics:
+    enable:
+      http:
+        client: true
+        server: true
+      jvm: true
+      process: true
+      system: true

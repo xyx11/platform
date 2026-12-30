@@ -1,0 +1,15 @@
+# BASE_IMAGE must include fontconfig + DejaVu fonts (captcha uses AWT).
+ARG BASE_IMAGE=eclipse-temurin:17-jre
+FROM ${BASE_IMAGE}
+
+WORKDIR /app
+
+COPY mp-system/target/mp-system-*-encrypted.jar app/mp-system.jar
+COPY scripts/run-jar.sh scripts/run-jar.sh
+RUN chmod +x scripts/run-jar.sh
+
+EXPOSE 8082
+
+ENV JAVA_OPTS="-Xms256m -Xmx512m"
+
+ENTRYPOINT ["/app/scripts/run-jar.sh"]

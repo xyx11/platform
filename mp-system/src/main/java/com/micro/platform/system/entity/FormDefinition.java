@@ -9,7 +9,7 @@ import java.util.Date;
 @TableName("form_definition")
 public class FormDefinition {
 
-    @TableId(value = "id", type = IdType.AUTO)
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long formId;
 
     private String formName;

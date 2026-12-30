@@ -96,9 +96,8 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, computed } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import * as echarts from 'echarts'
 import request from '@/utils/request'
 import {
   User, Avatar, Menu, Document, Bell, Timer, Clock, Warning,
@@ -124,6 +123,14 @@ const router = useRouter()
 const lineChartRef = ref(null)
 const pieChartRef = ref(null)
 const trendPeriod = ref('7 天')
+let lineChart = null
+let pieChart = null
+let echartsLoader = null
+
+const loadEcharts = () => {
+  if (!echartsLoader) echartsLoader = import('@/utils/echarts').then(module => module.default)
+  return echartsLoader
+}
 
 const statistics = reactive({
   userCount: 0,
@@ -172,14 +179,18 @@ const noticeList = ref([
 ])
 
 // 获取统计数据
-const getStatistics = () => {
-  request.get('/system/index/statistics').then(res => {
-    Object.assign(statistics, res.data)
-    request.get('/system/todo/stats').then(todoRes => {
-      statistics.todoPendingCount = todoRes.data.pendingCount || 0
-      statistics.todoUrgentCount = todoRes.data.urgentCount || 0
-    }).catch(() => {})
-  }).catch(() => {})
+const getStatistics = async () => {
+  const [statsResult, todoResult] = await Promise.allSettled([
+    request.get('/system/index/statistics'),
+    request.get('/system/todo/stats')
+  ])
+  if (statsResult.status === 'fulfilled' && statsResult.value?.data) {
+    Object.assign(statistics, statsResult.value.data)
+  }
+  if (todoResult.status === 'fulfilled' && todoResult.value?.data) {
+    statistics.todoPendingCount = todoResult.value.data.pendingCount || 0
+    statistics.todoUrgentCount = todoResult.value.data.urgentCount || 0
+  }
 }
 
 const formatNumber = (num) => {
@@ -190,9 +201,12 @@ const formatNumber = (num) => {
 }
 
 // 初始化折线图
-const initLineChart = () => {
+const initLineChart = async () => {
   if (!lineChartRef.value) return
-  const chart = echarts.init(lineChartRef.value)
+  const echarts = await loadEcharts()
+  if (!lineChartRef.value) return
+  if (lineChart) lineChart.dispose()
+  lineChart = echarts.init(lineChartRef.value)
 
   const option = {
     tooltip: {
@@ -246,14 +260,16 @@ const initLineChart = () => {
     }]
   }
 
-  chart.setOption(option)
-  window.addEventListener('resize', () => { chart.resize() })
+  lineChart.setOption(option)
 }
 
 // 初始化饼图
-const initPieChart = () => {
+const initPieChart = async () => {
   if (!pieChartRef.value) return
-  const chart = echarts.init(pieChartRef.value)
+  const echarts = await loadEcharts()
+  if (!pieChartRef.value) return
+  if (pieChart) pieChart.dispose()
+  pieChart = echarts.init(pieChartRef.value)
 
   const option = {
     tooltip: {
@@ -306,14 +322,31 @@ const initPieChart = () => {
     }]
   }
 
-  chart.setOption(option)
-  window.addEventListener('resize', () => { chart.resize() })
+  pieChart.setOption(option)
 }
 
+const handleChartResize = () => {
+  lineChart?.resize()
+  pieChart?.resize()
+}
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleChartResize)
+  lineChart?.dispose()
+  pieChart?.dispose()
+  lineChart = null
+  pieChart = null
+})
+
 onMounted(() => {
+  window.addEventListener('resize', handleChartResize)
   getStatistics()
-  initLineChart()
-  initPieChart()
+  // Defer chart setup until the route has painted; the shared tree-shaken
+  // ECharts module is then loaded as a separate async chunk.
+  requestAnimationFrame(() => {
+    initLineChart()
+    initPieChart()
+  })
 })
 </script>
 

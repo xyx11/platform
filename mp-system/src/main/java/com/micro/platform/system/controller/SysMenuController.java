@@ -1,5 +1,6 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.micro.platform.common.core.result.Result;
 import com.micro.platform.common.log.annotation.OperationLog;
 import com.micro.platform.common.log.annotation.OperationType;
@@ -9,7 +10,6 @@ import com.micro.platform.system.service.SysMenuService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URLEncoder;
@@ -59,7 +59,7 @@ public class SysMenuController {
 
     @Operation(summary = "新增菜单")
     @OperationLog(module = "菜单管理", type = OperationType.INSERT, description = "新增菜单")
-    @PreAuthorize("hasAuthority('system:menu:add')")
+    @SaCheckPermission("system:menu:add")
     @PostMapping
     public Result<Void> add(@RequestBody SysMenu menu) {
         menu.setCreateBy(SecurityUtil.getUserId());
@@ -69,7 +69,7 @@ public class SysMenuController {
 
     @Operation(summary = "修改菜单")
     @OperationLog(module = "菜单管理", type = OperationType.UPDATE, description = "修改菜单")
-    @PreAuthorize("hasAuthority('system:menu:edit')")
+    @SaCheckPermission("system:menu:edit")
     @PutMapping
     public Result<Void> update(@RequestBody SysMenu menu) {
         menu.setUpdateBy(SecurityUtil.getUserId());
@@ -79,7 +79,7 @@ public class SysMenuController {
 
     @Operation(summary = "删除菜单")
     @OperationLog(module = "菜单管理", type = OperationType.DELETE, description = "删除菜单")
-    @PreAuthorize("hasAuthority('system:menu:remove')")
+    @SaCheckPermission("system:menu:remove")
     @DeleteMapping("/{menuId}")
     public Result<Void> remove(@PathVariable Long menuId) {
         sysMenuService.removeById(menuId);
@@ -87,7 +87,7 @@ public class SysMenuController {
     }
 
     @Operation(summary = "导出菜单数据")
-    @PreAuthorize("hasAuthority('system:menu:query')")
+    @SaCheckPermission("system:menu:query")
     @GetMapping("/export")
     public ResponseEntity<byte[]> export(SysMenu menu) throws Exception {
         byte[] data = sysMenuService.exportMenu(menu);
@@ -99,21 +99,21 @@ public class SysMenuController {
     }
 
     @Operation(summary = "获取菜单统计信息")
-    @PreAuthorize("hasAuthority('system:menu:query')")
+    @SaCheckPermission("system:menu:query")
     @GetMapping("/stats")
     public Result<Map<String, Object>> stats() {
         return Result.success(sysMenuService.getMenuStats());
     }
 
     @Operation(summary = "获取菜单树形结构（包含按钮）")
-    @PreAuthorize("hasAuthority('system:menu:query')")
+    @SaCheckPermission("system:menu:query")
     @GetMapping("/tree")
     public Result<List<Map<String, Object>>> getTreeWithButtons() {
         return Result.success(sysMenuService.getMenuTreeWithButtons());
     }
 
     @Operation(summary = "获取角色的菜单权限列表")
-    @PreAuthorize("hasAuthority('system:menu:query')")
+    @SaCheckPermission("system:menu:query")
     @GetMapping("/role/{roleId}")
     public Result<List<Map<String, Object>>> getMenusByRoleId(@PathVariable Long roleId) {
         return Result.success(sysMenuService.getMenusByRoleId(roleId));

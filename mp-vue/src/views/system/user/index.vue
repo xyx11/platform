@@ -65,13 +65,13 @@
           <template #header>
             <div class="header-top">
               <div class="header-actions">
-                <el-button type="primary" @click="handleAdd">
+                <el-button v-permission="'system:user:add'" type="primary" @click="handleAdd">
                   <el-icon><Plus /></el-icon> 新增
                 </el-button>
-                <el-button type="danger" :disabled="multiple" @click="handleBatchDelete">
+                <el-button v-permission="'system:user:remove'" type="danger" :disabled="multiple" @click="handleBatchDelete">
                   <el-icon><Delete /></el-icon> 批量删除
                 </el-button>
-                <el-button type="warning" :disabled="multiple" @click="handleBatchResetPwd">
+                <el-button v-permission="'system:user:edit'" type="warning" :disabled="multiple" @click="handleBatchResetPwd">
                   <el-icon><Key /></el-icon> 批量重置
                 </el-button>
                 <el-dropdown @command="handleCommand">
@@ -218,10 +218,10 @@
             />
             <el-table-column label="操作" width="280" fixed="right" align="center">
               <template #default="{ row }">
-                <el-button link type="primary" icon="Edit" @click="handleUpdate(row)">编辑</el-button>
-                <el-button link type="danger" icon="Delete" @click="handleDelete(row)">删除</el-button>
-                <el-button link type="warning" icon="Key" @click="handleResetPwd(row)">密码</el-button>
-                <el-button link type="success" icon="UserFilled" @click="handleAssignRole(row)">角色</el-button>
+                <el-button v-permission="'system:user:edit'" link type="primary" icon="Edit" @click="handleUpdate(row)">编辑</el-button>
+                <el-button v-permission="'system:user:remove'" link type="danger" icon="Delete" @click="handleDelete(row)">删除</el-button>
+                <el-button v-permission="'system:user:edit'" link type="warning" icon="Key" @click="handleResetPwd(row)">密码</el-button>
+                <el-button v-permission="'system:user:edit'" link type="success" icon="UserFilled" @click="handleAssignRole(row)">角色</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -771,7 +771,7 @@ const handleExport = () => {
     pageNum: 1,
     pageSize: 1000
   }
-  request.get('/system/user/export', { params, responseType: 'blob' }).then(res => {
+  request.get('/system/user/export', { params }, { responseType: 'blob' }).then(res => {
     downloadExcel(res, '用户数据_' + new Date().getTime() + '.xlsx')
     ElMessage.success('导出成功')
   }).catch(() => {
@@ -783,7 +783,7 @@ const handleExport = () => {
 
 // 下载模板
 const downloadTemplate = () => {
-  request.get('/system/user/downloadTemplate', { responseType: 'blob' }).then(res => {
+  request.get('/system/user/downloadTemplate', {}, { responseType: 'blob' }).then(res => {
     downloadExcel(res, '用户导入模板.xlsx')
     ElMessage.success('模板下载成功')
   }).catch(() => {

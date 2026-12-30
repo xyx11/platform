@@ -17,6 +17,7 @@ export function useNodeProperties(options = {}) {
   // 状态
   const selectedNode = ref(null)
   const nodePropsVisible = ref(false)
+  const isSaving = ref(false)
 
   /**
    * 获取选中的节点
@@ -76,69 +77,89 @@ export function useNodeProperties(options = {}) {
   /**
    * 保存节点属性
    */
-  const saveNodeProps = () => {
+  const saveNodeProps = async () => {
     if (!selectedNode.value || !bpmnModeler?.value) return false
 
-    const elementRegistry = bpmnModeler.value.get('elementRegistry')
-    const modeling = bpmnModeler.value.get('modeling')
-    const element = elementRegistry.get(selectedNode.value.id)
+    isSaving.value = true
 
-    if (!element) {
-      ElMessage.error('节点不存在')
+    try {
+      const elementRegistry = bpmnModeler.value.get('elementRegistry')
+      const modeling = bpmnModeler.value.get('modeling')
+      const element = elementRegistry.get(selectedNode.value.id)
+
+      if (!element) {
+        ElMessage.error('节点不存在')
+        return false
+      }
+
+      const bo = element.businessObject
+      const updates = {
+        name: selectedNode.value.name || ''
+      }
+
+      // 用户任务属性
+      if (selectedNode.value.type?.includes('UserTask')) {
+        updates.assignee = selectedNode.value.assignee || ''
+        if (selectedNode.value.assigneeType) {
+          updates['camunda:assigneeType'] = selectedNode.value.assigneeType
+        }
+      }
+
+      // 服务任务属性
+      if (selectedNode.value.type?.includes('ServiceTask')) {
+        updates['camunda:class'] = selectedNode.value.serviceClass || ''
+        if (selectedNode.value.method) {
+          updates['camunda:method'] = selectedNode.value.method
+        }
+        if (selectedNode.value.resultVariable) {
+          updates['camunda:resultVariable'] = selectedNode.value.resultVariable
+        }
+      }
+
+      // 表单键
+      if (selectedNode.value.formKey !== undefined) {
+        updates['camunda:formKey'] = selectedNode.value.formKey
+      }
+
+      // 文档注释
+      if (selectedNode.value.documentation) {
+        updates.documentation = [{ body: selectedNode.value.documentation }]
+      }
+
+      // 定时器表达式
+      if (selectedNode.value.timerExpression) {
+        updates.eventDefinitions = [{
+          $type: 'bpmn:TimerEventDefinition',
+          timeDuration: { body: selectedNode.value.timerExpression }
+        }]
+      }
+
+      // 条件表达式
+      if (selectedNode.value.conditionExpression !== undefined) {
+        updates.conditionExpression = { body: selectedNode.value.conditionExpression }
+      }
+
+      modeling.updateProperties(element, updates)
+
+      // 增强的保存反馈
+      ElMessage.success({
+        message: '节点属性已更新',
+        duration: 1500,
+        showClose: true
+      })
+
+      nodePropsVisible.value = false
+      return true
+    } catch (error) {
+      logger.error('保存节点属性失败:', error)
+      ElMessage.error({
+        message: '保存失败：' + error.message,
+        duration: 2000
+      })
       return false
+    } finally {
+      isSaving.value = false
     }
-
-    const bo = element.businessObject
-    const updates = {
-      name: selectedNode.value.name || ''
-    }
-
-    // 用户任务属性
-    if (selectedNode.value.type?.includes('UserTask')) {
-      updates.assignee = selectedNode.value.assignee || ''
-      if (selectedNode.value.assigneeType) {
-        updates['camunda:assigneeType'] = selectedNode.value.assigneeType
-      }
-    }
-
-    // 服务任务属性
-    if (selectedNode.value.type?.includes('ServiceTask')) {
-      updates['camunda:class'] = selectedNode.value.serviceClass || ''
-      if (selectedNode.value.method) {
-        updates['camunda:method'] = selectedNode.value.method
-      }
-      if (selectedNode.value.resultVariable) {
-        updates['camunda:resultVariable'] = selectedNode.value.resultVariable
-      }
-    }
-
-    // 表单键
-    if (selectedNode.value.formKey !== undefined) {
-      updates['camunda:formKey'] = selectedNode.value.formKey
-    }
-
-    // 文档注释
-    if (selectedNode.value.documentation) {
-      updates.documentation = [{ body: selectedNode.value.documentation }]
-    }
-
-    // 定时器表达式
-    if (selectedNode.value.timerExpression) {
-      updates.eventDefinitions = [{
-        $type: 'bpmn:TimerEventDefinition',
-        timeDuration: { body: selectedNode.value.timerExpression }
-      }]
-    }
-
-    // 条件表达式
-    if (selectedNode.value.conditionExpression !== undefined) {
-      updates.conditionExpression = { body: selectedNode.value.conditionExpression }
-    }
-
-    modeling.updateProperties(element, updates)
-    ElMessage.success('节点属性已更新')
-    nodePropsVisible.value = false
-    return true
   }
 
   /**
@@ -230,6 +251,7 @@ export function useNodeProperties(options = {}) {
     // 状态
     selectedNode,
     nodePropsVisible,
+    isSaving,
 
     // 方法
     openNodeProps,

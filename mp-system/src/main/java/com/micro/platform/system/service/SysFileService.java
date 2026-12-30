@@ -13,6 +13,7 @@ import java.util.Map;
 public interface SysFileService extends IServiceX<SysFile> {
     Page<SysFile> selectFilePage(Integer pageNum, Integer pageSize);
     SysFile uploadFile(MultipartFile file) throws IOException;
+    byte[] readFile(Long fileId) throws IOException;
     void removeFile(Long fileId);
     void batchRemove(List<Long> fileIds);
 

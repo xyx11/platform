@@ -1,5 +1,6 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.micro.platform.common.core.result.PageResult;
 import com.micro.platform.common.core.result.Result;
@@ -10,7 +11,6 @@ import com.micro.platform.system.service.SysTodoService;
 import com.micro.platform.system.service.SysTodoRecycleBinService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -33,7 +33,7 @@ public class SysTodoController {
     }
 
     @Operation(summary = "获取待办事项列表")
-    @PreAuthorize("hasAuthority('system:todo:query')")
+    @SaCheckPermission("system:todo:query")
     @GetMapping("/list")
     public Result<PageResult<SysTodo>> list(SysTodo todo,
                                       @RequestParam(defaultValue = "1") Integer pageNum,
@@ -59,7 +59,7 @@ public class SysTodoController {
     }
 
     @Operation(summary = "获取待办详情")
-    @PreAuthorize("hasAuthority('system:todo:query')")
+    @SaCheckPermission("system:todo:query")
     @GetMapping("/detail/{id}")
     public Result<SysTodo> get(@PathVariable Long id) {
         return Result.success(sysTodoService.getById(id));
@@ -67,7 +67,7 @@ public class SysTodoController {
 
     @Operation(summary = "新增待办事项")
     @OperationLog(module = "待办事项", type = OperationType.INSERT, description = "新增待办事项")
-    @PreAuthorize("hasAuthority('system:todo:add')")
+    @SaCheckPermission("system:todo:add")
     @PostMapping
     public Result<Void> add(@RequestBody SysTodo todo) {
         sysTodoService.save(todo);
@@ -76,7 +76,7 @@ public class SysTodoController {
 
     @Operation(summary = "修改待办事项")
     @OperationLog(module = "待办事项", type = OperationType.UPDATE, description = "修改待办事项")
-    @PreAuthorize("hasAuthority('system:todo:edit')")
+    @SaCheckPermission("system:todo:edit")
     @PutMapping
     public Result<Void> edit(@RequestBody SysTodo todo) {
         sysTodoService.updateById(todo);
@@ -109,7 +109,7 @@ public class SysTodoController {
 
     @Operation(summary = "删除待办事项")
     @OperationLog(module = "待办事项", type = OperationType.DELETE, description = "删除待办事项")
-    @PreAuthorize("hasAuthority('system:todo:remove')")
+    @SaCheckPermission("system:todo:remove")
     @DeleteMapping("/delete/{id}")
     public Result<Void> remove(@PathVariable Long id) {
         sysTodoRecycleBinService.moveToRecycleBin(id);
@@ -118,7 +118,7 @@ public class SysTodoController {
 
     @Operation(summary = "批量删除待办事项")
     @OperationLog(module = "待办事项", type = OperationType.DELETE, description = "批量删除待办事项")
-    @PreAuthorize("hasAuthority('system:todo:remove')")
+    @SaCheckPermission("system:todo:remove")
     @DeleteMapping("/batch")
     public Result<Void> batchRemove(@RequestBody List<Long> ids) {
         for (Long id : ids) {

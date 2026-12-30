@@ -13,8 +13,7 @@ public class SmsServiceStub implements SmsService {
 
     @Override
     public boolean sendCode(String phone, String code) {
-        log.info("[短信服务] 发送验证码到手机号：{}，验证码：{}", phone, code);
-        // 开发环境下只打印日志，不实际发送
+        log.info("[短信服务] 开发占位实现：跳过真实发送，手机号：{}", phone);
         return true;
     }
 

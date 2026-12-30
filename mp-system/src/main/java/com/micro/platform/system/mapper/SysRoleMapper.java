@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.micro.platform.system.entity.SysRole;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
@@ -12,6 +13,22 @@ import java.util.List;
  */
 @Mapper
 public interface SysRoleMapper extends BaseMapper<SysRole> {
+
+    /**
+     * 根据角色编码查询启用角色 ID
+     */
+    @Select("SELECT role_id FROM sys_role WHERE role_code = #{roleCode} AND status = 1 AND deleted = 0 LIMIT 1")
+    Long selectRoleIdByCode(@Param("roleCode") String roleCode);
+
+    /**
+     * 查询用户的启用角色 ID 列表（用于登录会话的数据权限上下文）。
+     */
+    @Select("SELECT DISTINCT r.role_id FROM sys_role r " +
+            "INNER JOIN sys_user_role ur ON r.role_id = ur.role_id " +
+            "WHERE ur.user_id = #{userId} AND r.status = 1 AND r.deleted = 0 " +
+            "AND EXISTS (SELECT 1 FROM sys_user u WHERE u.user_id = #{userId} " +
+            "AND u.status = 1 AND u.deleted = 0)")
+    List<Long> selectActiveRoleIdsByUserId(@Param("userId") Long userId);
 
     /**
      * 根据用户 ID 查询角色 ID 列表

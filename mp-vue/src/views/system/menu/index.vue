@@ -23,7 +23,7 @@
         <div class="header-actions">
           <span class="card-title">菜单列表</span>
           <div class="card-buttons">
-            <el-button type="primary" @click="handleAdd(null)">新增菜单</el-button>
+            <el-button v-permission="'system:menu:add'" type="primary" @click="handleAdd(null)">新增菜单</el-button>
             <el-button @click="expandAll">展开</el-button>
             <el-button @click="collapseAll">收起</el-button>
             <el-button @click="handleExport">导出</el-button>
@@ -77,9 +77,9 @@
         <el-table-column prop="createTime" label="创建时间" width="180" align="center" />
         <el-table-column label="操作" width="220" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="handleUpdate(row)">修改</el-button>
-            <el-button link type="primary" size="small" @click="handleAdd(row)">新增</el-button>
-            <el-button link type="danger" size="small" @click="handleDelete(row)">删除</el-button>
+            <el-button v-permission="'system:menu:edit'" link type="primary" size="small" @click="handleUpdate(row)">修改</el-button>
+            <el-button v-permission="'system:menu:add'" link type="primary" size="small" @click="handleAdd(row)">新增</el-button>
+            <el-button v-permission="'system:menu:remove'" link type="danger" size="small" @click="handleDelete(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -387,7 +387,7 @@ const handleExport = () => {
     menuName: queryParams.menuName,
     status: queryParams.status
   }
-  request.get('/system/menu/export', { params, responseType: 'blob' }).then(res => {
+  request.get('/system/menu/export', { params }, { responseType: 'blob' }).then(res => {
     downloadExcel(res, '菜单数据_' + new Date().getTime() + '.xlsx')
     ElMessage.success('导出成功')
   }).catch(() => {

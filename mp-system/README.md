@@ -1,308 +1,205 @@
-# MP System - 系统管理服务
+# 数据权限规则系统
 
-`mp-system` 模块是系统的核心管理模块，提供用户、角色、菜单、部门、字典等基础管理功能。
+> **v1 变更（2026-11-28）**：`mp-system` 现在是模块化单体宿主（认证已合并）；本文描述的 data-permission v2 已停放到 `attic/`，不再参与构建。请以根目录 [README](../README.md) 和 [Phase 2](../docs/PHASE2.md) 为准。
 
-## 目录结构
+## 1. 项目概述
+
+数据权限规则系统是微服务架构中的核心安全组件，用于实现细粒度的数据访问控制。通过配置不同的权限规则，可以精确控制用户对数据的访问权限，确保数据安全。
+
+## 2. 功能特性
+
+### 2.1 核心功能
+- **多维度权限控制**：支持行级、列级、字段级权限控制
+- **SpEL表达式引擎**：基于Spring Expression Language的灵活表达式语法
+- **规则测试验证**：提供在线表达式测试和验证功能
+- **缓存优化**：智能缓存机制提升性能
+- **安全防护**：多重安全检查防止恶意表达式
+
+### 2.2 技术特性
+- **微服务架构**：基于Spring Boot和Spring Cloud
+- **RESTful API**：标准HTTP接口，易于集成
+- **响应式设计**：支持前后端分离开发
+- **可扩展性**：模块化设计，易于功能扩展
+
+## 3. 系统架构
 
 ```
-mp-system/
-├── src/main/java/com/micro/platform/system/
-│   ├── controller/
-│   │   ├── SysUserController.java      # 用户管理
-│   │   ├── SysRoleController.java      # 角色管理
-│   │   ├── SysMenuController.java      # 菜单管理
-│   │   ├── SysDeptController.java      # 部门管理
-│   │   ├── SysDictController.java      # 字典管理
-│   │   ├── SysNoticeController.java    # 通知管理
-│   │   └── ...
-│   ├── service/
-│   │   ├── ISysUserService.java
-│   │   ├── ISysRoleService.java
-│   │   ├── ISysMenuService.java
-│   │   ├── ISysDeptService.java
-│   │   ├── ISysDictService.java
-│   │   └── ...
-│   ├── service/impl/
-│   │   ├── SysUserServiceImpl.java
-│   │   └── ...
-│   ├── mapper/
-│   │   ├── SysUserMapper.java
-│   │   └── ...
-│   ├── entity/
-│   │   ├── SysUser.java
-│   │   ├── SysRole.java
-│   │   ├── SysMenu.java
-│   │   ├── SysDept.java
-│   │   ├── SysDictType.java
-│   │   ├── SysDictData.java
-│   │   └── ...
-│   └── SystemApplication.java
-└── src/main/resources/
-    ├── application.yml
-    └── mapper/
-        ├── SysUserMapper.xml
-        └── ...
+┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
+│   前端应用      │    │   权限服务      │    │   数据库        │
+│                 │    │                 │    │                 │
+│  Vue/React      │───▶│  Spring Boot    │───▶│  MySQL          │
+│                 │    │                 │    │                 │
+└─────────────────┘    └─────────────────┘    └─────────────────┘
+                              │
+                              ▼
+                    ┌─────────────────┐
+                    │   Redis缓存     │
+                    └─────────────────┘
 ```
 
-## 功能模块
+## 4. 快速开始
 
-### 1. 用户管理
+### 4.1 环境要求
+- Java 8+
+- MySQL 5.7+
+- Maven 3.6+
+- Node.js 12+
 
-| 功能 | 接口 | 说明 |
-|------|------|------|
-| 用户列表 | GET /system/user/list | 分页查询用户 |
-| 用户详情 | GET /system/user/{id} | 获取用户详情 |
-| 新增用户 | POST /system/user | 创建用户 |
-| 修改用户 | PUT /system/user | 更新用户 |
-| 删除用户 | DELETE /system/user/{ids} | 批量删除 |
-| 重置密码 | PUT /system/user/resetPwd | 重置密码 |
-| 导入导出 | POST/GET /system/user/import/export | Excel 导入导出 |
+### 4.2 编译部署
+```bash
+# 克隆项目
+git clone https://github.com/your-repo/data-permission-system.git
+cd data-permission-system
 
-**实体类**: `SysUser`
+# 编译后端服务
+mvn clean package -DskipTests
 
-```java
-@Table(name = "sys_user")
-public class SysUser {
-    @Id
-    private Long id;
-    private String userName;
-    private String password;
-    private String nickName;
-    private String email;
-    private String phone;
-    private String sex;
-    private String avatar;
-    private Long deptId;
-    private String status;
-    // ... getters and setters
-}
+# 启动服务
+java -jar target/data-permission-service.jar
 ```
 
----
+### 4.3 访问系统
+- 管理后台：http://localhost:8080
+- API文档：http://localhost:8080/swagger-ui.html
+- 测试页面：http://localhost:8080/#/system/data-permission-rule/test
 
-### 2. 角色管理
+## 5. 使用说明
 
-| 功能 | 接口 | 说明 |
-|------|------|------|
-| 角色列表 | GET /system/role/list | 分页查询角色 |
-| 角色详情 | GET /system/role/{id} | 获取角色详情 |
-| 新增角色 | POST /system/role | 创建角色 |
-| 修改角色 | PUT /system/role | 更新角色 |
-| 删除角色 | DELETE /system/role/{ids} | 批量删除 |
-| 分配菜单 | POST /system/role/menu | 分配菜单权限 |
-| 分配用户 | POST /system/role/user | 分配用户 |
+### 5.1 规则配置
+1. 进入系统管理 → 数据权限规则 → 规则管理
+2. 点击"新增"按钮创建新规则
+3. 填写规则信息并保存
 
-**实体类**: `SysRole`
+### 5.2 表达式语法
+支持SpEL语法，包括：
+- 变量引用：`#userId`, `#deptId`
+- 运算符：`==`, `!=`, `<`, `>`, `&&`, `||`, `!`
+- 方法调用：`#user.getName()`, `#dept.getSubDeptIds()`
+- 字符串操作：`contains()`, `startsWith()`, `endsWith()`
 
-```java
-@Table(name = "sys_role")
-public class SysRole {
-    @Id
-    private Long id;
-    private String roleName;
-    private String roleKey;
-    private Integer sort;
-    private String status;
-    // ... getters and setters
-}
+### 5.3 测试验证
+- 在测试页面输入表达式和上下文变量
+- 点击"测试"或"验证"按钮
+- 查看详细的测试结果和验证信息
+
+## 6. API文档
+
+### 6.1 基础接口
+```
+POST /system/data-permission-rule/test         # 测试规则
+POST /system/data-permission-rule/validate     # 验证表达式
+GET /system/data-permission-rule/list          # 获取规则列表
+POST /system/data-permission-rule/save         # 保存规则
+DELETE /system/data-permission-rule/delete     # 删除规则
 ```
 
----
-
-### 3. 菜单管理
-
-| 功能 | 接口 | 说明 |
-|------|------|------|
-| 菜单列表 | GET /system/menu/list | 获取菜单树 |
-| 菜单详情 | GET /system/menu/{id} | 获取菜单详情 |
-| 新增菜单 | POST /system/menu | 创建菜单 |
-| 修改菜单 | PUT /system/menu | 更新菜单 |
-| 删除菜单 | DELETE /system/menu/{id} | 删除菜单 |
-
-**菜单类型**:
-- `M` - 目录
-- `C` - 菜单
-- `F` - 按钮
-
-**实体类**: `SysMenu`
-
-```java
-@Table(name = "sys_menu")
-public class SysMenu {
-    @Id
-    private Long id;
-    private Long parentId;
-    private String menuName;
-    private String menuType;
-    private String path;
-    private String component;
-    private String icon;
-    private Integer sort;
-    private String perms;
-    // ... getters and setters
-}
-```
-
----
-
-### 4. 部门管理
-
-| 功能 | 接口 | 说明 |
-|------|------|------|
-| 部门列表 | GET /system/dept/list | 获取部门树 |
-| 部门详情 | GET /system/dept/{id} | 获取部门详情 |
-| 新增部门 | POST /system/dept | 创建部门 |
-| 修改部门 | PUT /system/dept | 更新部门 |
-| 删除部门 | DELETE /system/dept/{id} | 删除部门 |
-
-**实体类**: `SysDept`
-
-```java
-@Table(name = "sys_dept")
-public class SysDept {
-    @Id
-    private Long id;
-    private Long parentId;
-    private String deptName;
-    private String ancestors;
-    private Integer sort;
-    private String leader;
-    private String phone;
-    private String email;
-    // ... getters and setters
-}
-```
-
----
-
-### 5. 字典管理
-
-| 功能 | 接口 | 说明 |
-|------|------|------|
-| 类型列表 | GET /system/dict/type/list | 字典类型列表 |
-| 数据列表 | GET /system/dict/data/list | 字典数据列表 |
-| 新增类型 | POST /system/dict/type | 创建字典类型 |
-| 新增数据 | POST /system/dict/data | 创建字典数据 |
-| 刷新缓存 | DELETE /system/dict/refreshCache | 刷新字典缓存 |
-
-**实体类**:
-- `SysDictType` - 字典类型
-- `SysDictData` - 字典数据
-
-```java
-@Table(name = "sys_dict_type")
-public class SysDictType {
-    @Id
-    private Long id;
-    private String dictName;
-    private String dictType;
-    private Integer status;
-    // ... getters and setters
-}
-```
-
----
-
-### 6. 通知管理
-
-| 功能 | 接口 | 说明 |
-|------|------|------|
-| 通知列表 | GET /system/notice/list | 分页查询通知 |
-| 通知详情 | GET /system/notice/{id} | 获取通知详情 |
-| 新增通知 | POST /system/notice | 创建通知 |
-| 修改通知 | PUT /system/notice | 更新通知 |
-| 删除通知 | DELETE /system/notice/{id} | 删除通知 |
-
-**通知类型**:
-- `1` - 通知
-- `2` - 公告
-
----
-
-### 7. 操作日志
-
-| 功能 | 接口 | 说明 |
-|------|------|------|
-| 日志列表 | GET /system/operationLog/list | 分页查询日志 |
-| 日志详情 | GET /system/operationLog/{id} | 获取日志详情 |
-| 删除日志 | DELETE /system/operationLog/{ids} | 批量删除 |
-| 清空日志 | DELETE /system/operationLog/clean | 清空日志 |
-
-**实体类**: `SysOperationLog`
-
-```java
-@Table(name = "sys_operation_log")
-public class SysOperationLog {
-    @Id
-    private Long id;
-    private String title;
-    private String businessType;
-    private String method;
-    private String requestMethod;
-    private String operatorName;
-    private String operUrl;
-    private String operIp;
-    private String operLocation;
-    private Date operTime;
-    // ... getters and setters
-}
-```
-
----
-
-## 使用示例
-
-### 用户查询
-
-```java
-@RestController
-@RequestMapping("/system/user")
-public class SysUserController {
-
-    @Autowired
-    private ISysUserService userService;
-
-    @GetMapping("/list")
-    @PreAuthorize("@ss.hasPermission('system:user:list')")
-    public Result<PageInfo> list(SysUser user, PageQuery query) {
-        PageHelper.startPage(query.getPageNum(), query.getPageSize());
-        List<SysUser> list = userService.selectList(user);
-        return Result.success(new PageInfo(list));
+### 6.2 请求参数示例
+```json
+{
+  "expression": "#userId == 1 && #deptId == #request.deptId",
+  "contextVariables": {
+    "userId": 1,
+    "deptId": 2,
+    "request": {
+      "deptId": 2
     }
-
-    @GetMapping("/{id}")
-    @PreAuthorize("@ss.hasPermission('system:user:query')")
-    public Result<SysUser> info(@PathVariable Long id) {
-        return Result.success(userService.selectById(id));
-    }
+  }
 }
 ```
 
----
+## 7. 安全特性
 
-## 数据库表
+### 7.1 表达式安全检查
+- 禁止JavaScript函数调用
+- 防止SQL注入攻击
+- 字符长度限制（1000字符）
+- 括号匹配验证
 
-| 表名 | 说明 |
-|------|------|
-| sys_user | 用户表 |
-| sys_role | 角色表 |
-| sys_menu | 菜单表 |
-| sys_dept | 部门表 |
-| sys_dict_type | 字典类型表 |
-| sys_dict_data | 字典数据表 |
-| sys_notice | 通知公告表 |
-| sys_operation_log | 操作日志表 |
-| sys_audit_log | 审计日志表 |
-| sys_job | 定时任务表 |
-| sys_tenant | 租户表 |
-| sys_tenant_package | 租户套餐表 |
+### 7.2 访问控制
+- 只有管理员角色可以配置规则
+- 规则必须通过验证才能生效
+- 支持规则测试功能
 
----
+## 8. 性能优化
 
-## 相关文档
+### 8.1 缓存机制
+- 规则缓存：角色ID作为key
+- 缓存过期时间：默认30分钟
+- 自动刷新机制
 
-- [用户管理 API](../docs/api/user.md)
-- [角色管理 API](../docs/api/role.md)
-- [菜单管理 API](../docs/api/menu.md)
-- [部门管理 API](../docs/api/dept.md)
-- [字典管理 API](../docs/api/dict.md)
+### 8.2 数据库优化
+- 合理的索引配置
+- 查询性能监控
+- 批量操作支持
+
+## 9. 配置说明
+
+### 9.1 应用配置
+```yaml
+data-permission:
+  enabled: true
+  cache:
+    enabled: true
+    expire-time: 1800
+  security:
+    check-expression: true
+```
+
+### 9.2 数据库配置
+```yaml
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/data_permission_db?useUnicode=true&characterEncoding=utf8
+    username: root
+    password: password
+```
+
+## 10. 开发指南
+
+### 10.1 项目结构
+```
+src/
+├── main/
+│   ├── java/
+│   │   └── com.example.permission/
+│   │       ├── controller/     # 控制器层
+│   │       ├── service/        # 服务层
+│   │       ├── mapper/         # 数据访问层
+│   │       ├── entity/         # 实体类
+│   │       └── config/         # 配置类
+│   └── resources/
+│       ├── application.yml     # 应用配置
+│       └── mapper/             # MyBatis映射文件
+└── test/
+    └── java/                   # 测试代码
+```
+
+### 10.2 开发规范
+- 遵循Spring Boot开发规范
+- 使用MyBatis进行数据访问
+- 提供完整的单元测试
+- 详细的文档说明
+
+## 11. 常见问题
+
+### 11.1 表达式验证失败
+- 检查括号是否匹配
+- 确保没有包含不安全的函数
+- 验证表达式长度是否超过限制
+
+### 11.2 性能问题
+- 合理设计权限规则
+- 定期清理无效规则
+- 监控缓存命中率
+
+## 12. 贡献指南
+
+欢迎提交Issue和Pull Request来改进系统功能。
+
+## 13. 许可证
+
+MIT License
+
+## 14. 联系方式
+
+如有问题，请联系：developer@example.com

@@ -1,0 +1,106 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: mp-system
+  main:
+    allow-bean-definition-overriding: true
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      database: 0
+      timeout: 5000ms
+      lettuce:
+        pool:
+          max-active: 20
+          max-idle: 10
+          min-idle: 5
+          max-wait: 3000ms
+        cluster:
+          refresh:
+            adaptive: true
+            period: 60000
+  datasource:
+    dynamic:
+      primary: master
+      strict: false
+      druid:
+        initial-size: 10
+        min-idle: 10
+        max-active: 50
+        max-wait: 30000
+        time-between-eviction-runs-millis: 30000
+        min-evictable-idle-time-millis: 300000
+        validation-query: SELECT 1
+        test-while-idle: true
+        test-on-borrow: false
+        test-on-return: false
+        pool-prepared-statements: true
+        max-pool-prepared-statement-per-connection-size: 50
+        filters: stat,wall,slf4j
+        connection-properties: druid.stat.mergeSql=true;druid.stat.slowSqlMillis=2000
+        use-global-data-source: true
+      datasource:
+        master:
+          driver-class-name: com.mysql.cj.jdbc.Driver
+          url: jdbc:mysql://127.0.0.1:3306/micro_platform?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
+          username: root
+          password: ${DB_PASSWORD:}
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.micro.platform.system.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    cache-enabled: true
+    local-cache-scope: session
+    jdbc-type-for-null: 'NULL'
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+sa-token:
+  token-name: Authorization
+  timeout: 86400
+  active-timeout: -1
+  is-concurrent: ${SA_TOKEN_IS_CONCURRENT:true}
+  is-share: ${SA_TOKEN_IS_SHARE:true}
+  max-login-count: ${SA_TOKEN_MAX_LOGIN_COUNT:12}
+  token-style: uuid
+  is-log: true
+  is-print: false
+  token-prefix: Bearer
+  interceptor:
+    enabled: false
+
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+logging:
+  level:
+    root: INFO
+    com.micro.platform: INFO
+    com.micro.platform.**.mapper: WARN
+    cn.dev33.satoken: INFO
+    com.alibaba.druid.pool: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %highlight(%-5level) %cyan([%thread]) %magenta([%15.15t]) %green([%40.40logger{39}]) %yellow([%line]) %msg%n"
+
+flowable:
+  database-schema-update: false

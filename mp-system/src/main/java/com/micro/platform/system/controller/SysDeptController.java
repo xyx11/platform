@@ -1,5 +1,6 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.micro.platform.common.core.result.Result;
 import com.micro.platform.common.log.annotation.OperationLog;
 import com.micro.platform.common.log.annotation.OperationType;
@@ -11,8 +12,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URLEncoder;
@@ -53,7 +54,8 @@ public class SysDeptController {
 
     @Operation(summary = "新增部门")
     @OperationLog(module = "部门管理", type = OperationType.INSERT, description = "新增部门")
-    @PreAuthorize("hasAuthority('system:dept:add')")
+    @SaCheckPermission("system:dept:add")
+    @CacheEvict(value = "deptList", allEntries = true)
     @PostMapping
     public Result<Void> add(@Valid @RequestBody DeptDTO dto) {
         SysDept dept = new SysDept();
@@ -71,7 +73,8 @@ public class SysDeptController {
 
     @Operation(summary = "修改部门")
     @OperationLog(module = "部门管理", type = OperationType.UPDATE, description = "修改部门")
-    @PreAuthorize("hasAuthority('system:dept:edit')")
+    @SaCheckPermission("system:dept:edit")
+    @CacheEvict(value = "deptList", allEntries = true)
     @PutMapping
     public Result<Void> update(@Valid @RequestBody DeptDTO dto) {
         SysDept dept = new SysDept();
@@ -90,7 +93,8 @@ public class SysDeptController {
 
     @Operation(summary = "删除部门")
     @OperationLog(module = "部门管理", type = OperationType.DELETE, description = "删除部门")
-    @PreAuthorize("hasAuthority('system:dept:remove')")
+    @SaCheckPermission("system:dept:remove")
+    @CacheEvict(value = "deptList", allEntries = true)
     @DeleteMapping("/{deptId}")
     public Result<Void> remove(@PathVariable Long deptId) {
         sysDeptService.removeById(deptId);
@@ -99,7 +103,7 @@ public class SysDeptController {
 
     @Operation(summary = "导出部门数据")
     @OperationLog(module = "部门管理", type = OperationType.EXPORT, description = "导出部门数据")
-    @PreAuthorize("hasAuthority('system:dept:query')")
+    @SaCheckPermission("system:dept:query")
     @GetMapping("/export")
     public ResponseEntity<byte[]> export(SysDept dept) throws Exception {
         byte[] data = sysDeptService.exportDept(dept);
@@ -112,7 +116,7 @@ public class SysDeptController {
 
     @Operation(summary = "批量导出部门数据")
     @OperationLog(module = "部门管理", type = OperationType.EXPORT, description = "批量导出部门数据")
-    @PreAuthorize("hasAuthority('system:dept:query')")
+    @SaCheckPermission("system:dept:query")
     @PostMapping("/export/batch")
     public ResponseEntity<byte[]> exportBatch(@RequestBody List<Long> deptIds) throws Exception {
         byte[] data = sysDeptService.exportDeptBatch(deptIds);
@@ -125,7 +129,7 @@ public class SysDeptController {
 
     @Operation(summary = "批量删除部门")
     @OperationLog(module = "部门管理", type = OperationType.DELETE, description = "批量删除部门")
-    @PreAuthorize("hasAuthority('system:dept:remove')")
+    @SaCheckPermission("system:dept:remove")
     @DeleteMapping("/batch")
     public Result<Void> batchRemove(@RequestBody List<Long> deptIds) {
         sysDeptService.removeBatchByIds(deptIds);
@@ -133,28 +137,28 @@ public class SysDeptController {
     }
 
     @Operation(summary = "获取部门统计信息")
-    @PreAuthorize("hasAuthority('system:dept:query')")
+    @SaCheckPermission("system:dept:query")
     @GetMapping("/stats")
     public Result<Map<String, Object>> stats(@RequestParam(required = false) Long deptId) {
         return Result.success(sysDeptService.getDeptStats(deptId));
     }
 
     @Operation(summary = "获取部门用户数量")
-    @PreAuthorize("hasAuthority('system:dept:query')")
+    @SaCheckPermission("system:dept:query")
     @GetMapping("/user/count")
     public Result<Integer> userCount(@RequestParam Long deptId) {
         return Result.success(sysDeptService.getDeptUserCount(deptId));
     }
 
     @Operation(summary = "获取部门及子部门用户总数")
-    @PreAuthorize("hasAuthority('system:dept:query')")
+    @SaCheckPermission("system:dept:query")
     @GetMapping("/user/count/with-children")
     public Result<Integer> userCountWithChildren(@RequestParam Long deptId) {
         return Result.success(sysDeptService.getDeptWithChildrenUserCount(deptId));
     }
 
     @Operation(summary = "获取子部门 ID 列表")
-    @PreAuthorize("hasAuthority('system:dept:query')")
+    @SaCheckPermission("system:dept:query")
     @GetMapping("/children/ids")
     public Result<List<Long>> childrenIds(@RequestParam Long deptId) {
         return Result.success(sysDeptService.getDeptChildIds(deptId));
@@ -162,7 +166,7 @@ public class SysDeptController {
 
     @Operation(summary = "修改部门状态")
     @OperationLog(module = "部门管理", type = OperationType.UPDATE, description = "修改部门状态")
-    @PreAuthorize("hasAuthority('system:dept:edit')")
+    @SaCheckPermission("system:dept:edit")
     @PutMapping("/status")
     public Result<Void> updateStatus(@RequestBody Map<String, Object> params) {
         Long deptId = Long.valueOf(params.get("deptId").toString());
@@ -173,7 +177,7 @@ public class SysDeptController {
 
     @Operation(summary = "批量修改部门状态")
     @OperationLog(module = "部门管理", type = OperationType.UPDATE, description = "批量修改部门状态")
-    @PreAuthorize("hasAuthority('system:dept:edit')")
+    @SaCheckPermission("system:dept:edit")
     @PutMapping("/status/batch")
     public Result<Void> batchUpdateStatus(@RequestBody Map<String, Object> params) {
         List<Long> deptIds = (List<Long>) params.get("deptIds");

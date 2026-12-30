@@ -1,5 +1,6 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.micro.platform.common.core.result.Result;
 import com.micro.platform.common.security.util.SecurityUtil;
 import com.micro.platform.common.core.service.EmailNotificationService;
@@ -7,7 +8,6 @@ import com.micro.platform.system.service.WebSocketNotificationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -31,7 +31,7 @@ public class NotificationController {
     }
 
     @Operation(summary = "发送测试 WebSocket 通知")
-    @PreAuthorize("hasAuthority('system:notification:send')")
+    @SaCheckPermission("system:notification:send")
     @PostMapping("/websocket/test")
     public Result<Void> sendWebSocketTest() {
         Long userId = SecurityUtil.getUserId();
@@ -45,7 +45,7 @@ public class NotificationController {
     }
 
     @Operation(summary = "发送测试邮件")
-    @PreAuthorize("hasAuthority('system:notification:send')")
+    @SaCheckPermission("system:notification:send")
     @PostMapping("/email/test")
     public Result<Void> sendEmailTest(@RequestParam String email) {
         if (emailNotificationService == null) {
@@ -60,7 +60,7 @@ public class NotificationController {
     }
 
     @Operation(summary = "手动触发待办提醒")
-    @PreAuthorize("hasAuthority('system:notification:send')")
+    @SaCheckPermission("system:notification:send")
     @PostMapping("/todo/remind")
     public Result<Void> sendTodoReminder(@RequestParam Long todoId) {
         // 这里可以根据待办 ID 获取详情并发送通知

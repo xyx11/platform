@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Notes",
+    "description": "Adds a Notes entry to the left sidebar. Write quick notes in the main panel; they autosave to this browser on this device only and are not sent anywhere. Use Clear and confirm to delete all notes. Clearing browser site data also removes them."
+  }
+}

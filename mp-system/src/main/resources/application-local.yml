@@ -6,33 +6,22 @@ spring:
     name: mp-system
   main:
     allow-bean-definition-overriding: true
-  config:
-    import: "optional:nacos:"
-  cloud:
-    nacos:
-      discovery:
-        server-addr: 127.0.0.1:8848
-        namespace: public
-        group: DEFAULT_GROUP
-      config:
-        enabled: false
-        import-check:
-          enabled: false
-  redis:
-    host: localhost
-    port: 6379
-    database: 0
-    timeout: 5000ms
-    lettuce:
-      pool:
-        max-active: 20
-        max-idle: 10
-        min-idle: 5
-        max-wait: 3000ms
-      cluster:
-        refresh:
-          adaptive: true
-          period: 60000
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      database: 0
+      timeout: 5000ms
+      lettuce:
+        pool:
+          max-active: 20
+          max-idle: 10
+          min-idle: 5
+          max-wait: 3000ms
+        cluster:
+          refresh:
+            adaptive: true
+            period: 60000
   datasource:
     dynamic:
       primary: master
@@ -58,7 +47,7 @@ spring:
           driver-class-name: com.mysql.cj.jdbc.Driver
           url: jdbc:mysql://127.0.0.1:3306/micro_platform?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
           username: root
-          password: Hpi12345
+          password: ${DB_PASSWORD:}
 
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml
@@ -80,8 +69,9 @@ sa-token:
   token-name: Authorization
   timeout: 86400
   active-timeout: -1
-  is-concurrent: true
-  is-share: true
+  is-concurrent: ${SA_TOKEN_IS_CONCURRENT:true}
+  is-share: ${SA_TOKEN_IS_SHARE:true}
+  max-login-count: ${SA_TOKEN_MAX_LOGIN_COUNT:12}
   token-style: uuid
   is-log: true
   is-print: false
@@ -110,4 +100,7 @@ logging:
     cn.dev33.satoken: INFO
     com.alibaba.druid.pool: INFO
   pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %highlight(%-5level) %cyan([%thread]) %magenta([%15.15t]) %green([%40.40c{1.}]) %yellow([%4L]) %msg%n"
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %highlight(%-5level) %cyan([%thread]) %magenta([%15.15t]) %green([%40.40logger{39}]) %yellow([%line]) %msg%n"
+
+flowable:
+  database-schema-update: false

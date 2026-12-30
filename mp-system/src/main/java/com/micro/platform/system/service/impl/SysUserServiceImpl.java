@@ -6,13 +6,19 @@ import com.alibaba.excel.EasyExcel;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.micro.platform.auth.service.AuthService;
+import com.micro.platform.auth.password.PasswordHistoryService;
+import com.micro.platform.auth.security.PasswordPolicy;
+import com.micro.platform.common.core.annotation.DataScope;
 import com.micro.platform.common.core.exception.BusinessException;
 import com.micro.platform.common.core.service.impl.ServiceImplX;
+import com.micro.platform.system.dto.SysUserExportDTO;
 import com.micro.platform.system.entity.SysDept;
 import com.micro.platform.system.entity.SysUser;
 import com.micro.platform.system.mapper.SysDeptMapper;
 import com.micro.platform.system.mapper.SysUserMapper;
 import com.micro.platform.system.service.SysUserService;
+import com.micro.platform.system.utils.UploadFileUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -21,9 +27,10 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayOutputStream;
-import java.io.File;
 import java.io.IOException;
 import java.net.URLEncoder;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -35,16 +42,26 @@ public class SysUserServiceImpl extends ServiceImplX<SysUserMapper, SysUser> imp
 
     private final SysUserMapper sysUserMapper;
     private final SysDeptMapper sysDeptMapper;
+    private final PasswordPolicy passwordPolicy;
+    private final PasswordHistoryService passwordHistoryService;
+    private final AuthService authService;
 
     @Value("${file.upload.path:./uploads}")
     private String uploadPath;
 
-    public SysUserServiceImpl(SysUserMapper sysUserMapper, SysDeptMapper sysDeptMapper) {
+    public SysUserServiceImpl(SysUserMapper sysUserMapper, SysDeptMapper sysDeptMapper,
+                              PasswordPolicy passwordPolicy,
+                              PasswordHistoryService passwordHistoryService,
+                              AuthService authService) {
         this.sysUserMapper = sysUserMapper;
         this.sysDeptMapper = sysDeptMapper;
+        this.passwordPolicy = passwordPolicy;
+        this.passwordHistoryService = passwordHistoryService;
+        this.authService = authService;
     }
 
     @Override
+    @DataScope(type = "sys_user", menuId = 6301L)
     public Page<SysUser> selectUserPage(SysUser user, Integer pageNum, Integer pageSize) {
         Page<SysUser> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();
@@ -74,6 +91,16 @@ public class SysUserServiceImpl extends ServiceImplX<SysUserMapper, SysUser> imp
     }
 
     @Override
+    @DataScope(type = "sys_user", menuId = 6301L)
+    public SysUser getVisibleUser(Long userId) {
+        SysUser user = getById(userId);
+        if (user == null) {
+            throw new BusinessException(404, "用户不存在");
+        }
+        return user;
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public void saveUser(SysUser user) {
         // 检查用户名是否存在
@@ -83,7 +110,13 @@ public class SysUserServiceImpl extends ServiceImplX<SysUserMapper, SysUser> imp
         }
         // 加密密码
         if (StringUtils.hasText(user.getPassword())) {
-            user.setPassword(new BCryptPasswordEncoder().encode(user.getPassword()));
+            passwordPolicy.validate(user.getPassword());
+            String encoded = new BCryptPasswordEncoder().encode(user.getPassword());
+            user.setPassword(encoded);
+            user.setPasswordUpdateTime(LocalDateTime.now());
+            baseMapper.insert(user);
+            passwordHistoryService.record(user.getUserId(), encoded);
+            return;
         }
         baseMapper.insert(user);
     }
@@ -103,6 +136,9 @@ public class SysUserServiceImpl extends ServiceImplX<SysUserMapper, SysUser> imp
                 sysUserMapper.batchInsertUserRoleByUserId(user.getUserId(), user.getRoleIds());
             }
         }
+        if (user.getStatus() != null && user.getStatus() != 1) {
+            authService.revokeUserSessions(user.getUserId());
+        }
     }
 
     @Override
@@ -110,10 +146,16 @@ public class SysUserServiceImpl extends ServiceImplX<SysUserMapper, SysUser> imp
     public void resetPassword(Long userId, String password) {
         SysUser user = baseMapper.selectById(userId);
         if (user == null) {
-            throw new BusinessException("用户不存在");
+            throw new BusinessException(404, "用户不存在");
         }
-        user.setPassword(new BCryptPasswordEncoder().encode(password));
+        passwordPolicy.validate(password);
+        passwordHistoryService.checkNotReused(userId, password, user.getPassword());
+        String encoded = new BCryptPasswordEncoder().encode(password);
+        user.setPassword(encoded);
+        user.setPasswordUpdateTime(LocalDateTime.now());
         baseMapper.updateById(user);
+        passwordHistoryService.record(userId, encoded);
+        authService.revokeUserSessions(userId);
     }
 
     @Override
@@ -125,19 +167,40 @@ public class SysUserServiceImpl extends ServiceImplX<SysUserMapper, SysUser> imp
         if (!new BCryptPasswordEncoder().matches(oldPassword, user.getPassword())) {
             throw new RuntimeException("旧密码错误");
         }
-        user.setPassword(new BCryptPasswordEncoder().encode(newPassword));
+        passwordPolicy.validate(newPassword);
+        passwordHistoryService.checkNotReused(user.getUserId(), newPassword, user.getPassword());
+        String encoded = new BCryptPasswordEncoder().encode(newPassword);
+        user.setPassword(encoded);
+        user.setPasswordUpdateTime(LocalDateTime.now());
         updateById(user);
+        passwordHistoryService.record(user.getUserId(), encoded);
+        authService.revokeUserSessions(user.getUserId());
     }
 
     @Override
+    @DataScope(type = "sys_user", menuId = 6301L)
     public byte[] exportUser(SysUser user) {
         try {
             List<SysUser> list = selectUserList(user);
+            List<SysUserExportDTO> exportRows = list.stream().map(source -> {
+                SysUserExportDTO target = new SysUserExportDTO();
+                target.setUserId(source.getUserId());
+                target.setDeptId(source.getDeptId());
+                target.setUsername(source.getUsername());
+                target.setNickname(source.getNickname());
+                target.setGender(source.getGender());
+                target.setEmail(source.getEmail());
+                target.setPhone(source.getPhone());
+                target.setStatus(source.getStatus());
+                target.setLoginDate(source.getLoginDate());
+                target.setCreateTime(source.getCreateTime());
+                return target;
+            }).toList();
 
             ByteArrayOutputStream os = new ByteArrayOutputStream();
-            EasyExcel.write(os, SysUser.class)
+            EasyExcel.write(os, SysUserExportDTO.class)
                     .sheet("用户数据")
-                    .doWrite(list);
+                    .doWrite(exportRows);
             return os.toByteArray();
         } catch (Exception e) {
             throw new RuntimeException("导出用户数据失败：" + e.getMessage());
@@ -232,33 +295,25 @@ public class SysUserServiceImpl extends ServiceImplX<SysUserMapper, SysUser> imp
             throw new BusinessException("只能上传图片文件");
         }
 
-        // 生成文件名
-        String originalFilename = file.getOriginalFilename();
-        String extension = originalFilename != null && originalFilename.contains(".")
-            ? originalFilename.substring(originalFilename.lastIndexOf(".")) : "";
+        // 生成文件名：只允许常见图片扩展名，且最终路径必须位于上传目录内。
+        String originalFilename = UploadFileUtils.cleanFileName(file.getOriginalFilename(), "avatar");
+        String extension = UploadFileUtils.safeExtension(originalFilename);
+        if (!Set.of(".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp").contains(extension)) {
+            throw new BusinessException(400, "头像仅支持 JPG、PNG、GIF、WEBP、BMP 图片");
+        }
         String fileName = "avatar/" + userId + "/" + IdUtil.fastSimpleUUID() + extension;
-
-        // 创建上传目录
-        File destDir = new File(uploadPath);
-        if (!destDir.exists()) {
-            destDir.mkdirs();
-        }
-
-        // 保存文件
-        File destFile = new File(uploadPath + "/" + fileName);
-        if (!destFile.getParentFile().exists()) {
-            destFile.getParentFile().mkdirs();
-        }
         try {
-            file.transferTo(destFile);
-        } catch (IOException e) {
+            Path destFile = UploadFileUtils.resolveWithin(Path.of(uploadPath), fileName);
+            Files.createDirectories(destFile.getParent());
+            file.transferTo(destFile.toFile());
+        } catch (IllegalArgumentException | IOException e) {
             throw new BusinessException("上传失败：" + e.getMessage());
         }
 
         // 更新用户头像
         SysUser user = getById(userId);
         if (user == null) {
-            throw new BusinessException("用户不存在");
+            throw new BusinessException(404, "用户不存在");
         }
         String avatarUrl = "/uploads/" + fileName;
         user.setAvatar(avatarUrl);
@@ -268,11 +323,17 @@ public class SysUserServiceImpl extends ServiceImplX<SysUserMapper, SysUser> imp
     }
 
     @Override
+    @DataScope(type = "sys_user", menuId = 6301L)
+    public Map<String, Object> getVisibleUserDetail(Long userId) {
+        return getUserDetail(userId);
+    }
+
+    @Override
     public Map<String, Object> getUserDetail(Long userId) {
         Map<String, Object> result = new HashMap<>();
         SysUser user = getById(userId);
         if (user == null) {
-            throw new BusinessException("用户不存在");
+            throw new BusinessException(404, "用户不存在");
         }
 
         result.put("user", user);
@@ -291,6 +352,7 @@ public class SysUserServiceImpl extends ServiceImplX<SysUserMapper, SysUser> imp
     }
 
     @Override
+    @DataScope(type = "sys_user", menuId = 6301L)
     public Map<String, Object> getUserStats(Long userId) {
         Map<String, Object> stats = new HashMap<>();
 
@@ -319,7 +381,7 @@ public class SysUserServiceImpl extends ServiceImplX<SysUserMapper, SysUser> imp
             // 统计指定用户
             SysUser user = getById(userId);
             if (user == null) {
-                throw new BusinessException("用户不存在");
+                throw new BusinessException(404, "用户不存在");
             }
 
             stats.put("userId", userId);
@@ -332,11 +394,12 @@ public class SysUserServiceImpl extends ServiceImplX<SysUserMapper, SysUser> imp
     }
 
     @Override
+    @DataScope(type = "sys_user", menuId = 6301L)
     public Map<String, Object> getUserRoles(Long userId) {
         Map<String, Object> result = new HashMap<>();
         SysUser user = getById(userId);
         if (user == null) {
-            throw new BusinessException("用户不存在");
+            throw new BusinessException(404, "用户不存在");
         }
 
         List<Long> roleIds = sysUserMapper.selectRoleIdsByUserId(userId);
@@ -352,7 +415,7 @@ public class SysUserServiceImpl extends ServiceImplX<SysUserMapper, SysUser> imp
         // 检查用户是否存在
         SysUser user = getById(userId);
         if (user == null) {
-            throw new BusinessException("用户不存在");
+            throw new BusinessException(404, "用户不存在");
         }
 
         // 先删除原有的用户角色关联
@@ -407,13 +470,23 @@ public class SysUserServiceImpl extends ServiceImplX<SysUserMapper, SysUser> imp
         if (userIds == null || userIds.isEmpty()) {
             return;
         }
+        passwordPolicy.validate(password);
         BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
         String encodedPassword = encoder.encode(password);
         for (Long userId : userIds) {
+            SysUser user = baseMapper.selectById(userId);
+            if (user != null) {
+                passwordHistoryService.checkNotReused(userId, password, user.getPassword());
+            }
+        }
+        for (Long userId : userIds) {
             LambdaUpdateWrapper<SysUser> wrapper = new LambdaUpdateWrapper<>();
             wrapper.eq(SysUser::getUserId, userId)
-                    .set(SysUser::getPassword, encodedPassword);
+                    .set(SysUser::getPassword, encodedPassword)
+                    .set(SysUser::getPasswordUpdateTime, LocalDateTime.now());
             baseMapper.update(null, wrapper);
+            passwordHistoryService.record(userId, encodedPassword);
+            authService.revokeUserSessions(userId);
         }
     }
 
@@ -442,10 +515,18 @@ public class SysUserServiceImpl extends ServiceImplX<SysUserMapper, SysUser> imp
     public void updateStatus(Long userId, Integer status) {
         SysUser user = getById(userId);
         if (user == null) {
-            throw new BusinessException("用户不存在");
+            throw new BusinessException(404, "用户不存在");
         }
         user.setStatus(status);
         updateById(user);
+        if (status == null || status != 1) {
+            authService.revokeUserSessions(userId);
+        }
+    }
+
+    @Override
+    public void revokeUserSessions(Long userId) {
+        authService.revokeUserSessions(userId);
     }
 
     /**
@@ -457,6 +538,7 @@ public class SysUserServiceImpl extends ServiceImplX<SysUserMapper, SysUser> imp
                 .like(StringUtils.hasText(user.getPhone()), SysUser::getPhone, user.getPhone())
                 .like(StringUtils.hasText(user.getEmail()), SysUser::getEmail, user.getEmail())
                 .eq(user.getStatus() != null, SysUser::getStatus, user.getStatus())
+                .eq(user.getDeptId() != null, SysUser::getDeptId, user.getDeptId())
                 .orderByDesc(SysUser::getCreateTime);
         return baseMapper.selectList(wrapper);
     }

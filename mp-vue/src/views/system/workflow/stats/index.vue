@@ -175,10 +175,10 @@
 
 <script setup name="WorkflowStats">
 import { logger } from '@/utils/logger'
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { VideoPlay, VideoPause, Checked, Flowchart, Document, Bell, Select, Form, Refresh } from '@element-plus/icons-vue'
-import * as echarts from 'echarts'
+import echarts from '@/utils/echarts'
 import request from '@/utils/request'
 
 const loading = ref(false)
@@ -244,6 +244,7 @@ const loadTrendData = async () => {
 const initTrendChart = (data) => {
   if (!trendChartRef.value) return
 
+  trendChart?.dispose()
   trendChart = echarts.init(trendChartRef.value)
 
   const option = {
@@ -290,6 +291,7 @@ const initTrendChart = (data) => {
 const initPieChart = (data) => {
   if (!pieChartRef.value) return
 
+  pieChart?.dispose()
   pieChart = echarts.init(pieChartRef.value)
 
   const categoryData = {}
@@ -338,6 +340,7 @@ const initPieChart = (data) => {
 const initBarChart = (data) => {
   if (!barChartRef.value) return
 
+  barChart?.dispose()
   barChart = echarts.init(barChartRef.value)
 
   const option = {
@@ -396,13 +399,12 @@ const handleResize = () => {
 onMounted(async () => {
   window.addEventListener('resize', handleResize)
 
-  await fetchStats()
-  await fetchDefinitionStats()
+  await Promise.all([fetchStats(), fetchDefinitionStats()])
   await loadTrendData()
 
-  // 初始化图表
+  // 初始化图表（趋势图已经在 loadTrendData 中初始化，避免重复请求）
+  await nextTick()
   setTimeout(() => {
-    loadTrendData()
     initPieChart(definitionStats.value)
     initBarChart([
       { name: '人事部', value: 15 },
@@ -412,6 +414,13 @@ onMounted(async () => {
       { name: '销售部', value: 25 }
     ])
   }, 100)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize)
+  trendChart?.dispose()
+  pieChart?.dispose()
+  barChart?.dispose()
 })
 </script>
 

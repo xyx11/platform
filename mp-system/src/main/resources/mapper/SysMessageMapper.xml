@@ -6,6 +6,8 @@
         SELECT COUNT(*) FROM sys_message
         WHERE receiver_id = #{userId} AND is_read = 0
         AND send_status = 1
+        AND deleted = 0
+        AND (expire_time IS NULL OR expire_time > NOW())
     </select>
 
     <select id="selectMessageByUserId" resultType="com.micro.platform.system.entity.SysMessage">

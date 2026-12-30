@@ -98,6 +98,11 @@ public class SysMessage implements Serializable {
     private LocalDateTime sendTime;
 
     /**
+     * 过期时间；NULL 表示不过期
+     */
+    private LocalDateTime expireTime;
+
+    /**
      * 创建者 ID
      */
     private Long createBy;

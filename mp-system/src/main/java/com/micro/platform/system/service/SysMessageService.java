@@ -20,12 +20,20 @@ public interface SysMessageService extends IServiceX<SysMessage> {
     /**
      * 获取用户的消息列表
      */
-    Page<SysMessage> selectUserMessages(Long userId, Integer pageNum, Integer pageSize);
+    Page<SysMessage> selectUserMessages(Long userId, Integer isRead, Integer pageNum, Integer pageSize);
 
     /**
      * 获取用户的未读消息数量
      */
     int countUnreadMessages(Long userId);
+
+    /**
+     * 清理超过保留期或已过期的消息。
+     *
+     * @param retentionDays 保留天数；为空时使用配置值
+     * @return 逻辑删除的消息数
+     */
+    int cleanupMessages(Integer retentionDays);
 
     /**
      * 发送消息

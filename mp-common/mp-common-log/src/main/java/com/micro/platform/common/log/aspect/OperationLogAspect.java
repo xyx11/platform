@@ -1,7 +1,10 @@
 package com.micro.platform.common.log.aspect;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.micro.platform.common.log.annotation.OperationLog;
 import com.micro.platform.common.log.service.OperationLogService;
 import com.micro.platform.common.security.util.SecurityUtil;
@@ -23,6 +26,8 @@ import java.lang.reflect.Method;
 import java.net.InetAddress;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -177,10 +182,42 @@ public class OperationLogAspect {
             }
         }
         try {
-            return objectMapper.writeValueAsString(params);
+            JsonNode tree = objectMapper.valueToTree(params);
+            maskSensitive(tree);
+            return objectMapper.writeValueAsString(tree);
         } catch (Exception e) {
             log.warn("参数序列化失败：{}", e.getMessage());
             return "";
         }
     }
+
+    /**
+     * 屏蔽密码、令牌等敏感字段，避免登录/重置密码参数落入操作日志。
+     */
+    private void maskSensitive(JsonNode node) {
+        if (node == null) {
+            return;
+        }
+        if (node instanceof ObjectNode objectNode) {
+            Iterator<Map.Entry<String, JsonNode>> fields = objectNode.fields();
+            while (fields.hasNext()) {
+                Map.Entry<String, JsonNode> entry = fields.next();
+                String key = entry.getKey().toLowerCase(Locale.ROOT);
+                if (key.contains("password") || key.contains("passwd") || key.contains("pwd")
+                        || key.contains("secret") || key.contains("token")
+                        || key.equals("code") || key.equals("captchacode") || key.equals("smscode")
+                        || key.equals("emailcode") || key.equals("verificationcode")
+                        || key.equals("recoverycode") || key.equals("totpcode")) {
+                    objectNode.put(entry.getKey(), "***");
+                } else {
+                    maskSensitive(entry.getValue());
+                }
+            }
+        } else if (node instanceof ArrayNode arrayNode) {
+            for (JsonNode item : arrayNode) {
+                maskSensitive(item);
+            }
+        }
+    }
+
 }

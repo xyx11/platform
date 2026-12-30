@@ -1,5 +1,7 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.micro.platform.common.core.exception.BusinessException;
 import com.micro.platform.common.core.result.Result;
 import com.micro.platform.common.log.annotation.OperationLog;
 import com.micro.platform.common.log.annotation.OperationType;
@@ -11,7 +13,6 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -45,7 +46,7 @@ public class SysTaskAttachmentController {
 
     @Operation(summary = "上传附件")
     @OperationLog(module = "任务附件", type = OperationType.INSERT, description = "上传附件")
-    @PreAuthorize("hasAuthority('system:todo:edit')")
+    @SaCheckPermission("system:todo:edit")
     @PostMapping("/upload")
     public Result<SysTaskAttachment> upload(@RequestParam Long todoId,
                                             @RequestParam("file") MultipartFile file) {
@@ -63,6 +64,10 @@ public class SysTaskAttachmentController {
                     .contentType(MediaType.APPLICATION_OCTET_STREAM)
                     .contentLength(content.length)
                     .body(resource);
+        } catch (BusinessException e) {
+            int status = e.getCode() == null || e.getCode() < 400 || e.getCode() > 599
+                    ? 400 : e.getCode();
+            return ResponseEntity.status(status).body(e.getMessage());
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
@@ -70,7 +75,7 @@ public class SysTaskAttachmentController {
 
     @Operation(summary = "删除附件")
     @OperationLog(module = "任务附件", type = OperationType.DELETE, description = "删除附件")
-    @PreAuthorize("hasAuthority('system:todo:remove')")
+    @SaCheckPermission("system:todo:remove")
     @DeleteMapping("/{id}")
     public Result<Void> remove(@PathVariable Long id) {
         sysTaskAttachmentService.deleteAttachment(id);

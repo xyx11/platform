@@ -220,7 +220,7 @@ const handleSelectionChange = (selection) => {
 
 // 导出
 const handleExport = () => {
-  request.get('/system/post/export', { params: queryParams, responseType: 'blob' }).then(res => {
+  request.get('/system/post/export', { params: queryParams }, { responseType: 'blob' }).then(res => {
     downloadExcel(res, '岗位数据_' + new Date().getTime() + '.xlsx')
     ElMessage.success('导出成功')
   })

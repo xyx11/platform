@@ -25,7 +25,7 @@ public class TencentSmsService implements SmsService {
     @Override
     public boolean sendCode(String phone, String code) {
         if (!smsProperties.isEnabled()) {
-            log.warn("短信服务未启用，验证码：{}", code);
+            log.warn("短信服务未启用");
             return false;
         }
 
@@ -55,7 +55,7 @@ public class TencentSmsService implements SmsService {
             // req.setTemplateParamSet(new String[]{"\"" + code + "\""});
             // SendSmsResponse response = client.SendSms(req);
 
-            log.info("[腾讯云短信] 发送验证码到：{}，验证码：{}", phone, code);
+            log.info("[腾讯云短信] 已提交验证码发送到：{}", phone);
             return true;
         } catch (Exception e) {
             log.error("[腾讯云短信] 发送失败：{}", e.getMessage());

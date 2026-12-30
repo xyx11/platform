@@ -19,6 +19,16 @@ public interface SysUserMapper extends BaseMapper<SysUser> {
     SysUser selectByUsername(@Param("username") String username);
 
     /**
+     * 查询用户的角色编码列表（Sa-Token 角色校验使用）
+     */
+    List<String> selectRoleCodesByUserId(@Param("userId") Long userId);
+
+    /**
+     * 查询可派工用户（维修工程师/管理员）
+     */
+    List<SysUser> selectAssignableUsers();
+
+    /**
      * 根据手机号查询用户
      */
     SysUser selectByPhone(@Param("phone") String phone);

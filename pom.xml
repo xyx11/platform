@@ -6,7 +6,7 @@
 
     <groupId>com.micro.platform</groupId>
     <artifactId>micro-platform</artifactId>
-    <version>1.0.0</version>
+    <version>0.15.0</version>
     <packaging>pom</packaging>
     <name>micro-platform</name>
     <description>Java EE 分布式微服务架构平台</description>
@@ -39,11 +39,7 @@
 
     <modules>
         <module>mp-common</module>
-        <module>mp-gateway</module>
-        <module>mp-auth</module>
         <module>mp-system</module>
-        <module>mp-generator</module>
-        <module>mp-job</module>
     </modules>
 
     <properties>

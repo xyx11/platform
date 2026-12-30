@@ -1,5 +1,6 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.micro.platform.common.core.result.Result;
 import com.micro.platform.common.log.annotation.OperationLog;
 import com.micro.platform.common.log.annotation.OperationType;
@@ -17,6 +18,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/system/form-render")
 @Tag(name = "表单渲染")
+@SaCheckPermission("system:workflow:query")
 public class FormRenderController {
 
     private final FormRenderService formRenderService;

@@ -2,7 +2,7 @@ package com.micro.platform.system.utils;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Random;
+import java.security.SecureRandom;
 import java.util.UUID;
 
 /**
@@ -12,6 +12,7 @@ public class CryptoUtils {
 
     private static final char[] HEX_DIGITS = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
             'a', 'b', 'c', 'd', 'e', 'f'};
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     /**
      * MD5 加密
@@ -83,10 +84,9 @@ public class CryptoUtils {
      * @return 随机盐字符串
      */
     public static String generateSalt(int length) {
-        Random random = new Random();
         StringBuilder sb = new StringBuilder(length);
         for (int i = 0; i < length; i++) {
-            sb.append(HEX_DIGITS[random.nextInt(HEX_DIGITS.length)]);
+            sb.append(HEX_DIGITS[RANDOM.nextInt(HEX_DIGITS.length)]);
         }
         return sb.toString();
     }

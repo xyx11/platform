@@ -4,6 +4,7 @@ import com.alibaba.excel.EasyExcel;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.micro.platform.common.core.annotation.DataScope;
 import com.micro.platform.common.core.exception.BusinessException;
 import com.micro.platform.system.entity.SysPost;
 import com.micro.platform.system.entity.SysUser;
@@ -70,6 +71,7 @@ public class SysPostServiceImpl extends ServiceImpl<SysPostMapper, SysPost> impl
     }
 
     @Override
+    @DataScope(type = "sys_user", menuId = 6301L)
     public Map<String, Object> getPostStats(Long postId) {
         Map<String, Object> stats = new HashMap<>();
 
@@ -101,7 +103,7 @@ public class SysPostServiceImpl extends ServiceImpl<SysPostMapper, SysPost> impl
             // 统计指定岗位
             SysPost post = getById(postId);
             if (post == null) {
-                throw new BusinessException("岗位不存在");
+                throw new BusinessException(404, "岗位不存在");
             }
 
             stats.put("postId", postId);
@@ -140,7 +142,7 @@ public class SysPostServiceImpl extends ServiceImpl<SysPostMapper, SysPost> impl
         // 检查岗位是否存在
         SysPost post = getById(postId);
         if (post == null) {
-            throw new BusinessException("岗位不存在");
+            throw new BusinessException(404, "岗位不存在");
         }
 
         // 实际项目中应该添加到用户 - 岗位关联表

@@ -1,5 +1,6 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.micro.platform.common.core.result.Result;
 import com.micro.platform.common.log.annotation.OperationLog;
@@ -9,7 +10,6 @@ import com.micro.platform.system.entity.SysRole;
 import com.micro.platform.system.service.SysRoleService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.ResponseEntity;
 
@@ -32,7 +32,7 @@ public class SysRoleController {
     }
 
     @Operation(summary = "获取角色列表")
-    @PreAuthorize("hasAuthority('system:role:query')")
+    @SaCheckPermission("system:role:query")
     @GetMapping("/list")
     public Result<Page<SysRole>> list(SysRole role,
                                       @RequestParam(defaultValue = "1") Integer pageNum,
@@ -42,7 +42,7 @@ public class SysRoleController {
     }
 
     @Operation(summary = "获取角色详情")
-    @PreAuthorize("hasAuthority('system:role:query')")
+    @SaCheckPermission("system:role:query")
     @GetMapping("/{roleId}")
     public Result<SysRole> get(@PathVariable Long roleId) {
         return Result.success(sysRoleService.getById(roleId));
@@ -50,7 +50,7 @@ public class SysRoleController {
 
     @Operation(summary = "新增角色")
     @OperationLog(module = "角色管理", type = OperationType.INSERT, description = "新增角色")
-    @PreAuthorize("hasAuthority('system:role:add')")
+    @SaCheckPermission("system:role:add")
     @PostMapping
     public Result<Void> add(@RequestBody SysRole role) {
         role.setCreateBy(SecurityUtil.getUserId());
@@ -60,7 +60,7 @@ public class SysRoleController {
 
     @Operation(summary = "修改角色")
     @OperationLog(module = "角色管理", type = OperationType.UPDATE, description = "修改角色")
-    @PreAuthorize("hasAuthority('system:role:edit')")
+    @SaCheckPermission("system:role:edit")
     @PutMapping
     public Result<Void> update(@RequestBody SysRole role) {
         role.setUpdateBy(SecurityUtil.getUserId());
@@ -70,7 +70,7 @@ public class SysRoleController {
 
     @Operation(summary = "批量删除角色")
     @OperationLog(module = "角色管理", type = OperationType.DELETE, description = "批量删除角色")
-    @PreAuthorize("hasAuthority('system:role:remove')")
+    @SaCheckPermission("system:role:remove")
     @DeleteMapping("/batch")
     public Result<Void> batchRemove(@RequestBody List<Long> ids) {
         sysRoleService.batchDelete(ids);
@@ -79,7 +79,7 @@ public class SysRoleController {
 
     @Operation(summary = "删除角色")
     @OperationLog(module = "角色管理", type = OperationType.DELETE, description = "删除角色")
-    @PreAuthorize("hasAuthority('system:role:remove')")
+    @SaCheckPermission("system:role:remove")
     @DeleteMapping("/{roleId}")
     public Result<Void> remove(@PathVariable Long roleId) {
         sysRoleService.removeById(roleId);
@@ -88,7 +88,7 @@ public class SysRoleController {
 
     @Operation(summary = "分配菜单权限")
     @OperationLog(module = "角色管理", type = OperationType.UPDATE, description = "分配菜单权限")
-    @PreAuthorize("hasAuthority('system:role:edit')")
+    @SaCheckPermission("system:role:edit")
     @PostMapping("/authMenu")
     public Result<Void> authMenu(@RequestBody RoleMenuRequest request) {
         sysRoleService.assignMenus(request.getRoleId(), request.getMenuIds());
@@ -96,14 +96,14 @@ public class SysRoleController {
     }
 
     @Operation(summary = "查询角色菜单权限")
-    @PreAuthorize("hasAuthority('system:role:query')")
+    @SaCheckPermission("system:role:query")
     @GetMapping("/menus/{roleId}")
     public Result<List<Long>> menus(@PathVariable Long roleId) {
         return Result.success(sysRoleService.selectMenusByRoleId(roleId));
     }
 
     @Operation(summary = "导出角色数据")
-    @PreAuthorize("hasAuthority('system:role:query')")
+    @SaCheckPermission("system:role:query")
     @GetMapping("/export")
     public ResponseEntity<byte[]> export(SysRole role) throws Exception {
         byte[] data = sysRoleService.exportRole(role);
@@ -115,14 +115,14 @@ public class SysRoleController {
     }
 
     @Operation(summary = "获取角色统计信息")
-    @PreAuthorize("hasAuthority('system:role:query')")
+    @SaCheckPermission("system:role:query")
     @GetMapping("/stats")
     public Result<Map<String, Object>> stats(@RequestParam(required = false) Long roleId) {
         return Result.success(sysRoleService.getRoleStats(roleId));
     }
 
     @Operation(summary = "获取角色用户列表")
-    @PreAuthorize("hasAuthority('system:role:query')")
+    @SaCheckPermission("system:role:query")
     @GetMapping("/users/{roleId}")
     public Result<List<Map<String, Object>>> getUsers(@PathVariable Long roleId) {
         return Result.success(sysRoleService.getRoleUsers(roleId));
@@ -130,7 +130,7 @@ public class SysRoleController {
 
     @Operation(summary = "分配用户到角色")
     @OperationLog(module = "角色管理", type = OperationType.GRANT, description = "分配用户到角色")
-    @PreAuthorize("hasAuthority('system:role:edit')")
+    @SaCheckPermission("system:role:edit")
     @PostMapping("/users/assign")
     public Result<Void> assignUsers(@RequestParam Long roleId, @RequestBody List<Long> userIds) {
         sysRoleService.assignUsers(roleId, userIds);
@@ -139,7 +139,7 @@ public class SysRoleController {
 
     @Operation(summary = "从角色移除用户")
     @OperationLog(module = "角色管理", type = OperationType.OTHER, description = "从角色移除用户")
-    @PreAuthorize("hasAuthority('system:role:edit')")
+    @SaCheckPermission("system:role:edit")
     @PostMapping("/users/remove")
     public Result<Void> removeUsers(@RequestParam Long roleId, @RequestBody List<Long> userIds) {
         sysRoleService.removeUsers(roleId, userIds);

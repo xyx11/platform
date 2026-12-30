@@ -1,5 +1,6 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.micro.platform.common.core.result.Result;
 import com.micro.platform.common.log.annotation.OperationLog;
@@ -12,7 +13,6 @@ import com.micro.platform.system.service.SysDictTypeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URLEncoder;
@@ -36,7 +36,7 @@ public class SysDictController {
     }
 
     @Operation(summary = "获取字典类型列表")
-    @PreAuthorize("hasAuthority('system:dict:query')")
+    @SaCheckPermission("system:dict:query")
     @GetMapping("/type/list")
     public Result<Page<SysDictType>> typeList(SysDictType dictType,
                                                @RequestParam(defaultValue = "1") Integer pageNum,
@@ -46,7 +46,7 @@ public class SysDictController {
     }
 
     @Operation(summary = "获取字典类型详情")
-    @PreAuthorize("hasAuthority('system:dict:query')")
+    @SaCheckPermission("system:dict:query")
     @GetMapping("/type/{dictId}")
     public Result<SysDictType> getType(@PathVariable Long dictId) {
         return Result.success(dictTypeService.getById(dictId));
@@ -54,7 +54,7 @@ public class SysDictController {
 
     @Operation(summary = "新增字典类型")
     @OperationLog(module = "字典管理", type = OperationType.INSERT, description = "新增字典类型")
-    @PreAuthorize("hasAuthority('system:dict:add')")
+    @SaCheckPermission("system:dict:add")
     @PostMapping("/type")
     public Result<Void> addType(@RequestBody SysDictType dictType) {
         dictType.setCreateBy(SecurityUtil.getUserId());
@@ -64,7 +64,7 @@ public class SysDictController {
 
     @Operation(summary = "修改字典类型")
     @OperationLog(module = "字典管理", type = OperationType.UPDATE, description = "修改字典类型")
-    @PreAuthorize("hasAuthority('system:dict:edit')")
+    @SaCheckPermission("system:dict:edit")
     @PutMapping("/type")
     public Result<Void> updateType(@RequestBody SysDictType dictType) {
         dictType.setUpdateBy(SecurityUtil.getUserId());
@@ -76,7 +76,7 @@ public class SysDictController {
 
     @Operation(summary = "删除字典类型")
     @OperationLog(module = "字典管理", type = OperationType.DELETE, description = "删除字典类型")
-    @PreAuthorize("hasAuthority('system:dict:remove')")
+    @SaCheckPermission("system:dict:remove")
     @DeleteMapping("/type/{dictId}")
     public Result<Void> removeType(@PathVariable Long dictId) {
         SysDictType dictType = dictTypeService.getById(dictId);
@@ -89,7 +89,7 @@ public class SysDictController {
 
     @Operation(summary = "批量删除字典类型")
     @OperationLog(module = "字典管理", type = OperationType.DELETE, description = "批量删除字典类型")
-    @PreAuthorize("hasAuthority('system:dict:remove')")
+    @SaCheckPermission("system:dict:remove")
     @DeleteMapping("/type/batch")
     public Result<Void> batchRemoveType(@RequestBody List<Long> dictIds) {
         for (Long id : dictIds) {
@@ -104,7 +104,7 @@ public class SysDictController {
 
     @Operation(summary = "导出字典数据")
     @OperationLog(module = "字典管理", type = OperationType.EXPORT, description = "导出字典数据")
-    @PreAuthorize("hasAuthority('system:dict:query')")
+    @SaCheckPermission("system:dict:query")
     @GetMapping("/type/export")
     public ResponseEntity<byte[]> exportDictType(SysDictType dictType) throws Exception {
         byte[] data = dictTypeService.exportDictType(dictType);
@@ -116,7 +116,7 @@ public class SysDictController {
     }
 
     @Operation(summary = "获取字典数据列表")
-    @PreAuthorize("hasAuthority('system:dict:query')")
+    @SaCheckPermission("system:dict:query")
     @GetMapping("/data/list")
     public Result<Page<SysDictData>> dataList(SysDictData dictData,
                                                @RequestParam(defaultValue = "1") Integer pageNum,
@@ -132,7 +132,7 @@ public class SysDictController {
     }
 
     @Operation(summary = "获取字典数据详情")
-    @PreAuthorize("hasAuthority('system:dict:query')")
+    @SaCheckPermission("system:dict:query")
     @GetMapping("/data/{dictCode}")
     public Result<SysDictData> getData(@PathVariable Long dictCode) {
         return Result.success(dictDataService.getById(dictCode));
@@ -140,7 +140,7 @@ public class SysDictController {
 
     @Operation(summary = "新增字典数据")
     @OperationLog(module = "字典管理", type = OperationType.INSERT, description = "新增字典数据")
-    @PreAuthorize("hasAuthority('system:dict:add')")
+    @SaCheckPermission("system:dict:add")
     @PostMapping("/data")
     public Result<Void> addData(@RequestBody SysDictData dictData) {
         dictData.setCreateBy(SecurityUtil.getUserId());
@@ -152,7 +152,7 @@ public class SysDictController {
 
     @Operation(summary = "修改字典数据")
     @OperationLog(module = "字典管理", type = OperationType.UPDATE, description = "修改字典数据")
-    @PreAuthorize("hasAuthority('system:dict:edit')")
+    @SaCheckPermission("system:dict:edit")
     @PutMapping("/data")
     public Result<Void> updateData(@RequestBody SysDictData dictData) {
         dictData.setUpdateBy(SecurityUtil.getUserId());
@@ -164,7 +164,7 @@ public class SysDictController {
 
     @Operation(summary = "删除字典数据")
     @OperationLog(module = "字典管理", type = OperationType.DELETE, description = "删除字典数据")
-    @PreAuthorize("hasAuthority('system:dict:remove')")
+    @SaCheckPermission("system:dict:remove")
     @DeleteMapping("/data/{dictCode}")
     public Result<Void> removeData(@PathVariable Long dictCode) {
         SysDictData dictData = dictDataService.getById(dictCode);
@@ -177,7 +177,7 @@ public class SysDictController {
 
     @Operation(summary = "批量删除字典数据")
     @OperationLog(module = "字典管理", type = OperationType.DELETE, description = "批量删除字典数据")
-    @PreAuthorize("hasAuthority('system:dict:remove')")
+    @SaCheckPermission("system:dict:remove")
     @DeleteMapping("/data/batch")
     public Result<Void> batchRemoveData(@RequestBody List<Long> dictCodes) {
         for (Long id : dictCodes) {
@@ -192,7 +192,7 @@ public class SysDictController {
 
     @Operation(summary = "刷新字典缓存")
     @OperationLog(module = "字典管理", type = OperationType.OTHER, description = "刷新字典缓存")
-    @PreAuthorize("hasAuthority('system:dict:edit')")
+    @SaCheckPermission("system:dict:edit")
     @DeleteMapping("/cache/refresh")
     public Result<Void> refreshCache() {
         dictTypeService.refreshCache();
@@ -200,14 +200,14 @@ public class SysDictController {
     }
 
     @Operation(summary = "获取字典树形结构")
-    @PreAuthorize("hasAuthority('system:dict:query')")
+    @SaCheckPermission("system:dict:query")
     @GetMapping("/tree")
     public Result<List<Map<String, Object>>> getDictTree() {
         return Result.success(dictTypeService.getDictTree());
     }
 
     @Operation(summary = "获取字典统计信息")
-    @PreAuthorize("hasAuthority('system:dict:query')")
+    @SaCheckPermission("system:dict:query")
     @GetMapping("/stats")
     public Result<Map<String, Long>> getDictStats() {
         return Result.success(dictTypeService.getDictStats());

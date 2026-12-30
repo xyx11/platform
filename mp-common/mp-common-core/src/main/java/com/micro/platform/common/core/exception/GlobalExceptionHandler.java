@@ -10,13 +10,18 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.nio.file.AccessDeniedException;
+import java.time.format.DateTimeParseException;
 import java.util.stream.Collectors;
 
 /**
@@ -34,8 +39,30 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     @ResponseStatus(HttpStatus.OK)
     public Result<?> handleBusinessException(BusinessException e) {
-        log.error("业务异常：[{}] {}", e.getCode(), e.getMessage());
+        // 4xx business rejections (missing resources, validation failures, denied
+        // operations) are expected client-side outcomes. Logging them as ERROR
+        // pollutes the operational error stream and makes real 5xx failures hard
+        // to spot. Only server-side failures should reach ERROR.
+        if (e.getCode() != null && e.getCode() < 500) {
+            log.warn("业务异常：[{}] {}", e.getCode(), e.getMessage());
+        } else {
+            log.error("业务异常：[{}] {}", e.getCode(), e.getMessage());
+        }
         return Result.error(e.getCode(), e.getMessage());
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    @ResponseStatus(HttpStatus.OK)
+    public Result<?> handleNotReadable(HttpMessageNotReadableException e) {
+        log.warn("请求体格式错误：{}", e.getMessage());
+        return Result.error(400, "请求参数格式错误");
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    @ResponseStatus(HttpStatus.OK)
+    public Result<?> handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
+        log.warn("请求方法不支持：{}", e.getMessage());
+        return Result.error(405, "请求方法不支持");
     }
 
     /**
@@ -57,6 +84,33 @@ public class GlobalExceptionHandler {
         }
         log.warn("参数校验失败：{}", message);
         return Result.error(400, message);
+    }
+
+    /**
+     * 缺少必填 query 参数或参数类型不匹配：返回业务 400，而不是通用 500。
+     */
+    @ExceptionHandler({MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class})
+    @ResponseStatus(HttpStatus.OK)
+    public Result<?> handleRequestParameterException(Exception e) {
+        String message;
+        if (e instanceof MissingServletRequestParameterException ex) {
+            message = "缺少必填参数：" + ex.getParameterName();
+        } else {
+            MethodArgumentTypeMismatchException ex = (MethodArgumentTypeMismatchException) e;
+            message = "参数类型错误：" + ex.getName();
+        }
+        log.warn("请求参数错误：{}", message);
+        return Result.error(400, message);
+    }
+
+    /**
+     * 日期参数格式错误：返回业务 400，而不是通用 500。
+     */
+    @ExceptionHandler(DateTimeParseException.class)
+    @ResponseStatus(HttpStatus.OK)
+    public Result<?> handleDateTimeParseException(DateTimeParseException e) {
+        log.warn("日期格式错误：{}", e.getParsedString());
+        return Result.error(400, "日期格式错误，请使用 yyyy-MM-dd 格式");
     }
 
     /**
@@ -93,7 +147,7 @@ public class GlobalExceptionHandler {
      * Sa-Token 未登录异常
      */
     @ExceptionHandler(NotLoginException.class)
-    @ResponseStatus(HttpStatus.OK)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
     public Result<?> handleNotLoginException(NotLoginException e) {
         // 仅记录警告级别日志，不打印完整堆栈
         String reason = switch (e.getType()) {

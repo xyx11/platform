@@ -133,11 +133,11 @@
 </template>
 
 <script setup name="WorkflowStats">
-import { ref, reactive, onMounted, nextTick } from 'vue'
+import { ref, reactive, onMounted, onUnmounted, nextTick } from 'vue'
 import { Document, Select, Connection, CircleCheck, Refresh } from '@element-plus/icons-vue'
 import { getOverviewStats, getProcessDefinitionStats, getCompletionStats, getTaskTrend } from '@/api/system/workflow-task'
 import { ElMessage } from 'element-plus'
-import * as echarts from 'echarts'
+import echarts from '@/utils/echarts'
 
 const stats = ref({})
 const priorityStats = ref([])
@@ -198,6 +198,7 @@ function refreshCompletion() {
 function initTrendChart() {
   if (!trendChartRef.value) return
 
+  trendChart?.dispose()
   trendChart = echarts.init(trendChartRef.value)
 
   // 模拟最近 7 天的数据（实际应从 API 获取）
@@ -265,16 +266,13 @@ function initTrendChart() {
   }
 
   trendChart.setOption(option)
-
-  window.addEventListener('resize', () => {
-    trendChart.resize()
-  })
 }
 
 // 初始化类型图表
 function initTypeChart() {
   if (!typeChartRef.value) return
 
+  typeChart?.dispose()
   typeChart = echarts.init(typeChartRef.value)
 
   const option = {
@@ -307,10 +305,11 @@ function initTypeChart() {
   }
 
   typeChart.setOption(option)
+}
 
-  window.addEventListener('resize', () => {
-    typeChart.resize()
-  })
+const handleResize = () => {
+  trendChart?.resize()
+  typeChart?.resize()
 }
 
 // 销毁图表
@@ -326,6 +325,7 @@ function disposeCharts() {
 }
 
 onMounted(() => {
+  window.addEventListener('resize', handleResize)
   getOverview()
   getProcessStats()
   getCompletion()
@@ -335,9 +335,9 @@ onMounted(() => {
 })
 
 // 组件卸载时清理
-import { onUnmounted } from 'vue'
 onUnmounted(() => {
   disposeCharts()
+  window.removeEventListener('resize', handleResize)
 })
 </script>
 

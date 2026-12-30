@@ -49,22 +49,32 @@ public class SecurityUtil {
      * 获取当前登录用户 ID
      */
     public static Long getUserId() {
-        if (!StpUtil.isLogin()) {
+        try {
+            if (!StpUtil.isLogin()) {
+                return null;
+            }
+            Object id = StpUtil.getLoginId();
+            return id == null ? null : Long.valueOf(id.toString());
+        } catch (Exception e) {
+            // 定时任务/异步线程等没有 Sa-Token 请求上下文时，按未登录处理。
             return null;
         }
-        Object id = StpUtil.getLoginId();
-        return id == null ? null : Long.valueOf(id.toString());
     }
 
     /**
      * 获取当前登录用户信息
      */
     public static LoginUser getLoginUser() {
-        if (!StpUtil.isLogin()) {
+        try {
+            if (!StpUtil.isLogin()) {
+                return null;
+            }
+            SaSession session = StpUtil.getSession();
+            return (LoginUser) session.get("loginUser");
+        } catch (Exception e) {
+            // 定时任务/异步线程等没有 Sa-Token 请求上下文时，按未登录处理。
             return null;
         }
-        SaSession session = StpUtil.getSession();
-        return (LoginUser) session.get("loginUser");
     }
 
     /**
@@ -84,28 +94,32 @@ public class SecurityUtil {
     }
 
     /**
-     * 检查是否有权限
+     * 检查是否有权限。
+     *
+     * <p>权限必须以 Sa-Token 的实时查询结果为准，不能读取 {@link LoginUser} 中登录时的
+     * 权限快照；否则角色或菜单停用后，依赖这里的服务层归属校验仍会继续放行。</p>
      */
     public static boolean hasPermission(String permission) {
-        LoginUser loginUser = getLoginUser();
-        if (loginUser == null) {
+        if (permission == null || getLoginUser() == null) {
             return false;
         }
-        return loginUser.getPermissions().contains(permission) ||
-                loginUser.getRoleCodes().contains("admin");
+        try {
+            return StpUtil.hasPermission(permission);
+        } catch (Exception e) {
+            // 无请求上下文（定时任务/异步线程）按无权限处理。
+            return false;
+        }
     }
 
     /**
      * 检查是否有任意一个权限
      */
     public static boolean hasAnyPermission(String... permissions) {
-        LoginUser loginUser = getLoginUser();
-        if (loginUser == null) {
+        if (permissions == null || getLoginUser() == null) {
             return false;
         }
         for (String permission : permissions) {
-            if (loginUser.getPermissions().contains(permission) ||
-                    loginUser.getRoleCodes().contains("admin")) {
+            if (hasPermission(permission)) {
                 return true;
             }
         }

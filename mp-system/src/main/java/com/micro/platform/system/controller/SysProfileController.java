@@ -19,7 +19,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -32,6 +36,8 @@ import java.util.concurrent.TimeUnit;
 public class SysProfileController {
 
     private static final Logger log = LoggerFactory.getLogger(SysProfileController.class);
+    private static final SecureRandom CODE_RANDOM = new SecureRandom();
+    private static final int CODE_MAX_ATTEMPTS = 5;
 
     private final SysUserService sysUserService;
     private final RedisUtil redisUtil;
@@ -70,12 +76,34 @@ public class SysProfileController {
     @PutMapping("/profile")
     public Result<Void> updateProfile(@RequestBody SysUser user) {
         Long userId = SecurityUtil.getUserId();
-        user.setUserId(userId);
-        // 不允许修改敏感字段
-        user.setUsername(null);
-        user.setPassword(null);
-        user.setStatus(null);
-        sysUserService.updateById(user);
+        if (user == null) {
+            throw new BusinessException(400, "请求参数不能为空");
+        }
+        Integer gender = user.getGender();
+        if (gender != null && gender != 0 && gender != 1) {
+            throw new BusinessException(400, "性别参数不合法");
+        }
+        String nickname = user.getNickname();
+        if (nickname != null) {
+            nickname = nickname.trim();
+            if (nickname.isEmpty()) {
+                throw new BusinessException(400, "昵称不能为空");
+            }
+            if (nickname.length() > 50) {
+                throw new BusinessException(400, "昵称不能超过50个字符");
+            }
+        }
+
+        // 只复制个人资料允许编辑的字段，绝不能把请求体整体传给 updateById：
+        // phone/email 必须走验证码接口，username/password/status/deptId/deleted 等只能由
+        // 管理员在授予对应权限后修改。
+        SysUser update = new SysUser();
+        update.setUserId(userId);
+        update.setNickname(nickname);
+        update.setGender(gender);
+        if (nickname != null || gender != null) {
+            sysUserService.updateById(update);
+        }
         return Result.success();
     }
 
@@ -115,15 +143,12 @@ public class SysProfileController {
             return Result.error("手机号不能为空");
         }
 
+        if (StrUtil.isBlank(code)) {
+            return Result.error("验证码不能为空");
+        }
         // 验证短信验证码
-        if (StrUtil.isNotBlank(code)) {
-            String cacheKey = "sms:change_phone:" + phone;
-            String cachedCode = (String) redisUtil.get(cacheKey);
-            if (cachedCode == null || !cachedCode.equals(code)) {
-                return Result.error("验证码错误或已过期");
-            }
-            // 验证成功后删除验证码
-            redisUtil.delete(cacheKey);
+        if (!verifyCode("sms:change_phone:" + phone, "sms:fail:change_phone:" + phone, code)) {
+            return Result.error("验证码错误或已过期");
         }
 
         SysUser user = new SysUser();
@@ -150,15 +175,12 @@ public class SysProfileController {
             return Result.error("邮箱格式不正确");
         }
 
+        if (StrUtil.isBlank(code)) {
+            return Result.error("验证码不能为空");
+        }
         // 验证邮箱验证码
-        if (StrUtil.isNotBlank(code)) {
-            String cacheKey = "email:change_email:" + email;
-            String cachedCode = (String) redisUtil.get(cacheKey);
-            if (cachedCode == null || !cachedCode.equals(code)) {
-                return Result.error("验证码错误或已过期");
-            }
-            // 验证成功后删除验证码
-            redisUtil.delete(cacheKey);
+        if (!verifyCode("email:change_email:" + email, "email:fail:change_email:" + email, code)) {
+            return Result.error("验证码错误或已过期");
         }
 
         SysUser user = new SysUser();
@@ -181,19 +203,24 @@ public class SysProfileController {
         if (StrUtil.isBlank(phone)) {
             return Result.error("手机号不能为空");
         }
+        if (!Boolean.TRUE.equals(redisUtil.setIfAbsent("sms:cooldown:" + phone,
+                "1", 60, TimeUnit.SECONDS))) {
+            return Result.error(429, "验证码发送过于频繁，请稍后再试");
+        }
 
         // 生成 6 位验证码
-        String code = String.valueOf((int) ((Math.random() * 9 + 1) * 100000));
+        String code = String.format(Locale.ROOT, "%06d", CODE_RANDOM.nextInt(1_000_000));
 
         // 存储验证码到 Redis，5 分钟过期
         String cacheKey = "sms:" + type + ":" + phone;
         redisUtil.set(cacheKey, code, 300, TimeUnit.SECONDS);
+        redisUtil.delete("sms:fail:" + type + ":" + phone);
 
         // 调用短信服务发送验证码
         if (smsService != null) {
             smsService.sendCode(phone, code);
         } else {
-            log.info("短信服务未配置，验证码：{} (仅记录，未发送)", code);
+            log.info("短信服务未配置，验证码已生成但未发送");
         }
 
         return Result.success();
@@ -217,13 +244,18 @@ public class SysProfileController {
         if (!email.matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
             return Result.error("邮箱格式不正确");
         }
+        if (!Boolean.TRUE.equals(redisUtil.setIfAbsent("email:cooldown:" + email,
+                "1", 60, TimeUnit.SECONDS))) {
+            return Result.error(429, "验证码发送过于频繁，请稍后再试");
+        }
 
         // 生成 6 位验证码
-        String code = String.valueOf((int) ((Math.random() * 9 + 1) * 100000));
+        String code = String.format(Locale.ROOT, "%06d", CODE_RANDOM.nextInt(1_000_000));
 
         // 存储验证码到 Redis，5 分钟过期
         String cacheKey = "email:" + type + ":" + email;
         redisUtil.set(cacheKey, code, 300, TimeUnit.SECONDS);
+        redisUtil.delete("email:fail:" + type + ":" + email);
 
         // 调用邮件服务发送验证码
         try {
@@ -233,5 +265,29 @@ public class SysProfileController {
         }
 
         return Result.success();
+    }
+
+    private boolean verifyCode(String cacheKey, String failKey, String code) {
+        String cachedCode = (String) redisUtil.get(cacheKey);
+        if (cachedCode == null) {
+            return false;
+        }
+        boolean matches = MessageDigest.isEqual(
+                cachedCode.getBytes(StandardCharsets.UTF_8),
+                code.trim().getBytes(StandardCharsets.UTF_8));
+        if (matches) {
+            redisUtil.delete(cacheKey);
+            redisUtil.delete(failKey);
+            return true;
+        }
+        Long attempts = redisUtil.increment(failKey);
+        if (attempts != null && attempts == 1L) {
+            redisUtil.expire(failKey, 300, TimeUnit.SECONDS);
+        }
+        if (attempts != null && attempts >= CODE_MAX_ATTEMPTS) {
+            redisUtil.delete(cacheKey);
+            redisUtil.delete(failKey);
+        }
+        return false;
     }
 }

@@ -1,5 +1,6 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.micro.platform.common.core.result.Result;
 import com.micro.platform.common.log.annotation.OperationLog;
 import com.micro.platform.common.log.annotation.OperationType;
@@ -7,7 +8,6 @@ import com.micro.platform.common.security.util.SecurityUtil;
 import com.micro.platform.system.service.WorkflowTaskService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -70,7 +70,7 @@ public class WorkflowTaskController {
 
     @GetMapping("/{taskId}")
     @Operation(summary = "获取任务详情")
-    @PreAuthorize("@ss.hasPermission('system:workflow:query')")
+    @SaCheckPermission("system:workflow:query")
     @OperationLog(module = "工作流任务", type = OperationType.QUERY)
     public Result<Map<String, Object>> getTask(@PathVariable String taskId) {
         Map<String, Object> result = workflowTaskService.getTask(taskId);
@@ -79,7 +79,7 @@ public class WorkflowTaskController {
 
     @PostMapping("/{taskId}/complete")
     @Operation(summary = "完成任务")
-    @PreAuthorize("@ss.hasPermission('system:workflow:complete')")
+    @SaCheckPermission("system:workflow:complete")
     @OperationLog(module = "工作流任务", type = OperationType.UPDATE)
     public Result<Void> completeTask(@PathVariable String taskId,
                                       @RequestBody(required = false) Map<String, Object> variables) {
@@ -90,7 +90,7 @@ public class WorkflowTaskController {
 
     @PostMapping("/{taskId}/delegate")
     @Operation(summary = "委派任务")
-    @PreAuthorize("@ss.hasPermission('system:workflow:delegate')")
+    @SaCheckPermission("system:workflow:delegate")
     @OperationLog(module = "工作流任务", type = OperationType.UPDATE)
     public Result<Void> delegateTask(@PathVariable String taskId,
                                       @RequestParam String delegateUser) {
@@ -101,7 +101,7 @@ public class WorkflowTaskController {
 
     @PostMapping("/{taskId}/transfer")
     @Operation(summary = "转办任务")
-    @PreAuthorize("@ss.hasPermission('system:workflow:transfer')")
+    @SaCheckPermission("system:workflow:transfer")
     @OperationLog(module = "工作流任务", type = OperationType.UPDATE)
     public Result<Void> transferTask(@PathVariable String taskId,
                                       @RequestParam String newAssignee) {
@@ -112,7 +112,7 @@ public class WorkflowTaskController {
 
     @GetMapping("/{processInstanceId}/history")
     @Operation(summary = "获取任务历史")
-    @PreAuthorize("@ss.hasPermission('system:workflow:query')")
+    @SaCheckPermission("system:workflow:query")
     @OperationLog(module = "工作流任务", type = OperationType.QUERY)
     public Result<List<Map<String, Object>>> getTaskHistory(@PathVariable String processInstanceId) {
         List<Map<String, Object>> list = workflowTaskService.getTaskHistory(processInstanceId);

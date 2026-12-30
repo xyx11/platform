@@ -65,6 +65,7 @@ public class FormData implements Serializable {
     /**
      * 提交类型 (1:启动表单 2:办理表单)
      */
+    @TableField(exist = false)
     private Integer submitType;
 
     /**

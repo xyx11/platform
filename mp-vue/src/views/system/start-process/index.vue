@@ -40,7 +40,8 @@
               type="primary" 
               size="small" 
               @click="handleStart(row)"
-              :disabled="row.suspended"
+              :disabled="row.suspended || formLoading"
+              :loading="formLoading && currentDefinition.id === row.id"
             >
               发起流程
             </el-button>
@@ -95,8 +96,14 @@
         <!-- 启动表单区域 -->
         <el-divider content-position="left">表单填写</el-divider>
 
+        <el-alert v-if="formLoadError" :title="formLoadError" type="error" :closable="false" show-icon>
+          <template #default>
+            <el-button type="primary" link @click="retryStartForm">重试</el-button>
+          </template>
+        </el-alert>
+
         <el-alert
-          v-if="startFormInfo"
+          v-else-if="startFormInfo"
           title="请填写启动表单"
           type="info"
           :closable="false"
@@ -112,127 +119,43 @@
             label-width="120px"
             :rules="dynamicFormRules"
           >
-            <template v-for="(field, index) in startFormSchema.fields" :key="field.id || index">
-              <!-- 单行文本 -->
-              <el-form-item 
-                v-if="field.type === 'input'" 
-                :label="field.label" 
-                :prop="field.name"
-                :rules="field.rules || []"
-              >
-                <el-input 
-                  v-model="dynamicFormData[field.name]" 
-                  :placeholder="field.placeholder || '请输入' + field.label"
-                  :maxlength="field.maxlength || 100"
-                />
-              </el-form-item>
-
-              <!-- 多行文本 -->
-              <el-form-item 
-                v-else-if="field.type === 'textarea'" 
-                :label="field.label" 
-                :prop="field.name"
-              >
-                <el-input
-                  v-model="dynamicFormData[field.name]"
-                  type="textarea"
-                  :rows="field.rows || 3"
-                  :placeholder="field.placeholder || '请输入' + field.label"
-                />
-              </el-form-item>
-
-              <!-- 数字输入 -->
-              <el-form-item 
-                v-else-if="field.type === 'number'" 
-                :label="field.label" 
-                :prop="field.name"
-              >
-                <el-input-number 
-                  v-model="dynamicFormData[field.name]" 
-                  :min="field.min"
-                  :max="field.max"
-                  :step="field.step || 1"
-                  :placeholder="field.placeholder || '请输入' + field.label"
-                  style="width: 100%;"
-                />
-              </el-form-item>
-
-              <!-- 下拉选择 -->
-              <el-form-item 
-                v-else-if="field.type === 'select'" 
-                :label="field.label" 
-                :prop="field.name"
-              >
-                <el-select 
-                  v-model="dynamicFormData[field.name]" 
-                  :placeholder="field.placeholder || '请选择' + field.label"
-                  style="width: 100%;"
-                  :multiple="field.multiple"
-                  :clearable="field.clearable !== false"
-                >
-                  <el-option
-                    v-for="opt in field.options"
-                    :key="opt.value"
-                    :label="opt.label"
-                    :value="opt.value"
+            <template v-for="(field, index) in startFormSchema.fields" :key="field.id || field.name || index">
+              <div v-if="isStructuralField(field)" class="form-structural-field">
+                <template v-if="field.type === 'heading'">
+                  <div class="runtime-form-heading">{{ field.label || '分组标题' }}</div>
+                  <div v-if="field.help" class="form-tip">{{ field.help }}</div>
+                </template>
+                <template v-else-if="field.type === 'divider'">
+                  <el-divider content-position="left">{{ field.label || '分割线' }}</el-divider>
+                  <div v-if="field.help" class="form-tip">{{ field.help }}</div>
+                </template>
+                <template v-else>
+                  <FieldControl
+                    :field="field"
+                    :described-by="field.help && field.type !== 'alert' ? `start-form-help-${index}` : undefined"
                   />
-                </el-select>
-              </el-form-item>
-
-              <!-- 单选框 -->
-              <el-form-item 
-                v-else-if="field.type === 'radio'" 
-                :label="field.label" 
+                  <div v-if="field.help && field.type !== 'alert'" :id="`start-form-help-${index}`" class="form-tip">{{ field.help }}</div>
+                </template>
+              </div>
+              <el-form-item
+                v-else
+                :label="field.label"
                 :prop="field.name"
+                :required="field.required"
               >
-                <el-radio-group v-model="dynamicFormData[field.name]">
-                  <el-radio
-                    v-for="opt in field.options"
-                    :key="opt.value"
-                    :label="opt.value"
-                  >{{ opt.label }}</el-radio>
-                </el-radio-group>
-              </el-form-item>
-
-              <!-- 日期选择 -->
-              <el-form-item 
-                v-else-if="field.type === 'date'" 
-                :label="field.label" 
-                :prop="field.name"
-              >
-                <el-date-picker
-                  v-model="dynamicFormData[field.name]"
-                  type="date"
-                  :placeholder="field.placeholder || '选择日期'"
-                  value-format="YYYY-MM-DD"
-                  style="width: 100%;"
-                />
-              </el-form-item>
-
-              <!-- 日期时间选择 -->
-              <el-form-item 
-                v-else-if="field.type === 'datetime'" 
-                :label="field.label" 
-                :prop="field.name"
-              >
-                <el-date-picker
-                  v-model="dynamicFormData[field.name]"
-                  type="datetime"
-                  :placeholder="field.placeholder || '选择日期时间'"
-                  value-format="YYYY-MM-DD HH:mm:ss"
-                  style="width: 100%;"
-                />
+                <FieldControl v-model="dynamicFormData[field.name]" :field="field" />
+                <div v-if="field.help" class="form-tip">{{ field.help }}</div>
               </el-form-item>
             </template>
           </el-form>
         </div>
 
-        <el-empty v-else description="该流程无需填写表单" :image-size="80" />
+        <el-empty v-else-if="!formLoadError" description="该流程无需填写表单" :image-size="80" />
       </el-form>
 
       <template #footer>
         <el-button @click="startDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="submitStart" :loading="starting">
+        <el-button type="primary" @click="submitStart" :loading="starting" :disabled="!!formLoadError">
           <el-icon><VideoPlay /></el-icon> 确认启动
         </el-button>
       </template>
@@ -245,9 +168,22 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh, VideoPlay } from '@element-plus/icons-vue'
 import request from '@/utils/request'
+import FieldControl from '@/views/tool/build/FieldControl.vue'
+import {
+  normalizeWorkflowFormFields,
+  defaultWorkflowFieldValue,
+  buildWorkflowFormRules
+} from '@/utils/workflowFormSchema.mjs'
+
+function isStructuralField(field) {
+  return ['heading', 'divider', 'tabs', 'alert', 'steps'].includes(field?.type)
+}
 
 const loading = ref(false)
 const starting = ref(false)
+const formLoading = ref(false)
+const formLoadError = ref('')
+let formRequestId = 0
 const startDialogVisible = ref(false)
 const definitionList = ref([])
 const currentDefinition = ref({})
@@ -266,6 +202,15 @@ const startFormInfo = ref(null)
 const startFormSchema = ref(null)
 const dynamicFormData = reactive({})
 const dynamicFormRules = reactive({})
+
+const resetDynamicForm = (fields = []) => {
+  Object.keys(dynamicFormData).forEach(key => delete dynamicFormData[key])
+  Object.keys(dynamicFormRules).forEach(key => delete dynamicFormRules[key])
+  fields.forEach(field => {
+    if (field.name) dynamicFormData[field.name] = defaultWorkflowFieldValue(field)
+  })
+  Object.assign(dynamicFormRules, buildWorkflowFormRules(fields))
+}
 
 // 获取流程定义列表
 const getProcessDefinitions = async () => {
@@ -290,6 +235,7 @@ const refresh = () => {
 
 // 发起流程
 const handleStart = async (row) => {
+  const requestId = ++formRequestId
   currentDefinition.value = { ...row }
   startForm.processDefinitionId = row.id
   startForm.processDefinitionKey = row.key
@@ -298,42 +244,53 @@ const handleStart = async (row) => {
   startForm.variables = {}
 
   // 加载启动表单配置
+  startFormSchema.value = null
+  resetDynamicForm([])
+  formLoadError.value = ''
+  formLoading.value = true
   try {
     const res = await request({
       url: `/system/workflow/form/start/${row.key}`,
       method: 'get'
     })
+    if (requestId !== formRequestId) return
     if (res.data) {
       startFormInfo.value = res.data
-      // 解析表单 Schema
-      if (res.data.formSchema) {
-        try {
-          startFormSchema.value = typeof res.data.formSchema === 'string' 
-            ? JSON.parse(res.data.formSchema) 
-            : res.data.formSchema
-        } catch (e) {
-          console.error('解析表单 Schema 失败:', e)
-          startFormSchema.value = null
-        }
-      }
+      const fields = normalizeWorkflowFormFields(res.data.formContent ?? res.data.formSchema)
+      startFormSchema.value = fields.length ? { fields } : null
+      resetDynamicForm(fields)
     }
   } catch (error) {
-    // 404 表示没有配置启动表单
+    if (requestId !== formRequestId) return
+    // 404 表示没有配置启动表单；其他失败不能伪装成“无需填写表单”。
     startFormInfo.value = null
     startFormSchema.value = null
+    resetDynamicForm([])
+    if (!(error?.response?.status === 404 || error?.status === 404)) {
+      formLoadError.value = '启动表单加载失败，请重试'
+      ElMessage.error('启动表单加载失败，请重试')
+    }
+  } finally {
+    if (requestId === formRequestId) formLoading.value = false
   }
 
   startDialogVisible.value = true
 }
 
+const retryStartForm = () => {
+  if (currentDefinition.value?.key) handleStart(currentDefinition.value)
+}
+
 // 关闭启动对话框
 const handleStartDialogClose = () => {
+  formRequestId += 1
+  formLoading.value = false
+  formLoadError.value = ''
   startFormRef.value?.resetFields()
   dynamicFormRef.value?.resetFields()
   startFormInfo.value = null
   startFormSchema.value = null
-  Object.keys(dynamicFormData).forEach(key => delete dynamicFormData[key])
-  Object.keys(dynamicFormRules).forEach(key => delete dynamicFormRules[key])
+  resetDynamicForm([])
 }
 
 // 提交启动
@@ -417,6 +374,22 @@ onMounted(() => {
 
   .form-renderer {
     padding: 10px 0;
+  }
+
+  .form-structural-field {
+    margin-bottom: 18px;
+  }
+
+  .runtime-form-heading {
+    color: #1d1d1f;
+    font-size: 20px;
+    font-weight: 650;
+    letter-spacing: -.02em;
+    line-height: 1.3;
+  }
+
+  .form-renderer :deep(.el-divider) {
+    margin: 14px 0 10px;
   }
 
   :deep(.suspended-row) {

@@ -128,7 +128,7 @@ const connectWebSocket = () => {
   const token = localStorage.getItem('access_token')
 
   stompClient = new Client({
-    webSocketFactory: () => new SockJS('/ws-endpoint'),
+    webSocketFactory: () => new SockJS('/ws'),
     connectHeaders: {
       Authorization: token
     },
@@ -269,10 +269,10 @@ const clearMessages = () => {
 const getCurrentUser = async () => {
   try {
     const res = await request({
-      url: '/system/user/current',
+      url: '/auth/me',
       method: 'get'
     })
-    userId.value = res.data?.id || '未知'
+    userId.value = res.data?.userId || '未知'
   } catch (e) {
     userId.value = '未知'
   }

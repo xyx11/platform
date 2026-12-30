@@ -2,6 +2,9 @@ package com.micro.platform.system.config;
 
 import cn.dev33.satoken.interceptor.SaInterceptor;
 import cn.dev33.satoken.stp.StpUtil;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.micro.platform.system.license.LicenseEnforcementInterceptor;
+import com.micro.platform.system.license.LicenseService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Configuration;
@@ -16,9 +19,45 @@ public class SecurityConfig implements WebMvcConfigurer {
 
     private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
 
+    private final LicenseService licenseService;
+    private final ObjectMapper objectMapper;
+
+    public SecurityConfig(LicenseService licenseService, ObjectMapper objectMapper) {
+        this.licenseService = licenseService;
+        this.objectMapper = objectMapper;
+    }
+
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         log.info("初始化 Sa-Token 拦截器（本地配置）");
+
+        // License 强制模式开启时，业务接口实时校验到期状态；登录、授权管理与健康检查
+        // 保持可用，确保管理员可以登录、续期并重新加载 License。
+        registry.addInterceptor(new LicenseEnforcementInterceptor(licenseService, objectMapper))
+                .addPathPatterns("/**")
+                .excludePathPatterns(
+                        "/auth/**",
+                        "/system/license/**",
+                        "/actuator/health",
+                        "/actuator/info",
+                        "/uploads/avatar/**",
+                        "/error",
+                        "/doc.html",
+                        "/webjars/**",
+                        "/v3/api-docs/**",
+                        "/knife4j/**",
+                        "/swagger-resources/**",
+                        "/swagger-ui/**",
+                        "/swagger-ui.html",
+                        "/favicon.ico",
+                        "/static/**",
+                        "/public/**",
+                        "/assets/**",
+                        "/node_modules/**",
+                        "/@vite/**",
+                        "/@id/**",
+                        "/@fs/**"
+                );
 
         // 注册 Sa-Token 拦截器，校验规则为 StpUtil.checkLogin() 登录校验
         registry.addInterceptor(new SaInterceptor(handle -> StpUtil.checkLogin()))
@@ -28,10 +67,6 @@ public class SecurityConfig implements WebMvcConfigurer {
                         "/auth/**",
                         // 验证码
                         "/captcha",
-                        // 首页统计接口
-                        "/system/index/**",
-                        // 待办统计接口（Dashboard 使用）
-                        "/system/todo/stats",
                         // Swagger / API 文档
                         "/doc.html",
                         "/webjars/**",
@@ -40,8 +75,10 @@ public class SecurityConfig implements WebMvcConfigurer {
                         "/swagger-resources/**",
                         "/swagger-ui/**",
                         "/swagger-ui.html",
-                        // Actuator 监控
-                        "/actuator/**",
+                        // 仅健康/版本公开；metrics/prometheus 需要登录
+                        "/actuator/health",
+                        "/actuator/info",
+                        "/uploads/avatar/**",
                         // 错误页面
                         "/error",
                         // 静态资源

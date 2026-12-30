@@ -1,5 +1,6 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.micro.platform.common.core.result.PageResult;
 import com.micro.platform.common.core.result.Result;
@@ -11,7 +12,6 @@ import com.micro.platform.system.service.SysNoticeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URLEncoder;
@@ -33,7 +33,7 @@ public class SysNoticeController {
     }
 
     @Operation(summary = "获取通知公告列表")
-    @PreAuthorize("hasAuthority('system:notice:query')")
+    @SaCheckPermission("system:notice:query")
     @GetMapping("/list")
     public Result<PageResult<SysNotice>> list(SysNotice notice,
                                         @RequestParam(defaultValue = "1") Integer pageNum,
@@ -43,7 +43,7 @@ public class SysNoticeController {
     }
 
     @Operation(summary = "获取通知公告详情")
-    @PreAuthorize("hasAuthority('system:notice:query')")
+    @SaCheckPermission("system:notice:query")
     @GetMapping("/{id}")
     public Result<SysNotice> get(@PathVariable Long id) {
         SysNotice notice = sysNoticeService.getById(id);
@@ -58,7 +58,7 @@ public class SysNoticeController {
 
     @Operation(summary = "新增通知公告")
     @OperationLog(module = "通知公告", type = OperationType.INSERT, description = "新增通知公告")
-    @PreAuthorize("hasAuthority('system:notice:add')")
+    @SaCheckPermission("system:notice:add")
     @PostMapping
     public Result<Void> add(@RequestBody SysNotice notice) {
         // 如果是定时发布，需要设置发布时间
@@ -77,7 +77,7 @@ public class SysNoticeController {
 
     @Operation(summary = "修改通知公告")
     @OperationLog(module = "通知公告", type = OperationType.UPDATE, description = "修改通知公告")
-    @PreAuthorize("hasAuthority('system:notice:edit')")
+    @SaCheckPermission("system:notice:edit")
     @PutMapping
     public Result<Void> edit(@RequestBody SysNotice notice) {
         sysNoticeService.updateById(notice);
@@ -86,7 +86,7 @@ public class SysNoticeController {
 
     @Operation(summary = "批量删除通知公告")
     @OperationLog(module = "通知公告", type = OperationType.DELETE, description = "批量删除通知公告")
-    @PreAuthorize("hasAuthority('system:notice:remove')")
+    @SaCheckPermission("system:notice:remove")
     @DeleteMapping("/batch")
     public Result<Void> batchRemove(@RequestBody List<Long> ids) {
         sysNoticeService.batchDelete(ids);
@@ -95,7 +95,7 @@ public class SysNoticeController {
 
     @Operation(summary = "删除通知公告")
     @OperationLog(module = "通知公告", type = OperationType.DELETE, description = "删除通知公告")
-    @PreAuthorize("hasAuthority('system:notice:remove')")
+    @SaCheckPermission("system:notice:remove")
     @DeleteMapping("/{id}")
     public Result<Void> remove(@PathVariable Long id) {
         sysNoticeService.removeById(id);
@@ -104,7 +104,7 @@ public class SysNoticeController {
 
     @Operation(summary = "导出通知公告")
     @OperationLog(module = "通知公告", type = OperationType.EXPORT, description = "导出通知公告")
-    @PreAuthorize("hasAuthority('system:notice:query')")
+    @SaCheckPermission("system:notice:query")
     @GetMapping("/export")
     public ResponseEntity<byte[]> export(SysNotice notice) throws Exception {
         byte[] data = sysNoticeService.exportNotice(notice);
@@ -117,7 +117,7 @@ public class SysNoticeController {
 
     @Operation(summary = "修改公告状态")
     @OperationLog(module = "通知公告", type = OperationType.UPDATE, description = "修改公告状态")
-    @PreAuthorize("hasAuthority('system:notice:edit')")
+    @SaCheckPermission("system:notice:edit")
     @PutMapping("/status")
     public Result<Void> status(@RequestBody SysNotice notice) {
         sysNoticeService.updateById(notice);
@@ -166,6 +166,7 @@ public class SysNoticeController {
     }
 
     @Operation(summary = "获取公告阅读统计")
+    @SaCheckPermission("system:notice:query")
     @GetMapping("/stats/{noticeId}")
     public Result<Map<String, Integer>> stats(@PathVariable Long noticeId) {
         int[] status = sysNoticeService.getReadStatus(noticeId);
@@ -176,7 +177,7 @@ public class SysNoticeController {
     }
 
     @Operation(summary = "获取通知公告统计信息")
-    @PreAuthorize("hasAuthority('system:notice:query')")
+    @SaCheckPermission("system:notice:query")
     @GetMapping("/stats")
     public Result<Map<String, Object>> getNoticeStats() {
         return Result.success(sysNoticeService.getNoticeStats());

@@ -5,6 +5,8 @@
     <!-- 根据任务 ID 获取评论列表 -->
     <select id="selectCommentsByTodoId" resultType="com.micro.platform.system.entity.SysTaskComment">
         SELECT c.*,
+               c.content AS comment_content,
+               c.create_by_name AS user_name,
                (SELECT COUNT(*) FROM sys_task_comment r WHERE r.parent_id = c.comment_id AND r.deleted = 0) as reply_count
         FROM sys_task_comment c
         WHERE c.todo_id = #{todoId}

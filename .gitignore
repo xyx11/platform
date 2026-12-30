@@ -36,6 +36,10 @@ buildNumber.properties
 .DS_Store
 Thumbs.db
 
+# Local Kubernetes development only
+.kube/
+.tools/
+
 # Logs
 logs/
 *.log
@@ -44,6 +48,8 @@ logs/
 node_modules/
 dist/
 build/
+# Form Studio source lives in a directory named build; keep it tracked.
+!mp-vue/src/views/tool/build/
 
 # Environment
 .env

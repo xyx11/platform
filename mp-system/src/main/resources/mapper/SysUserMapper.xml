@@ -28,18 +28,46 @@
         FROM sys_menu m
         INNER JOIN sys_role_menu rm ON m.menu_id = rm.menu_id
         INNER JOIN sys_user_role ur ON rm.role_id = ur.role_id
+        INNER JOIN sys_role r ON r.role_id = rm.role_id
         WHERE ur.user_id = #{userId}
+          AND EXISTS (SELECT 1 FROM sys_user u WHERE u.user_id = #{userId}
+                      AND u.status = 1 AND u.deleted = 0)
+          AND r.status = 1
+          AND r.deleted = 0
           AND m.permission IS NOT NULL
           AND m.permission != ''
+          AND m.status = 1
           AND m.deleted = 0
+    </select>
+
+    <select id="selectRoleCodesByUserId" resultType="java.lang.String">
+        SELECT DISTINCT r.role_code
+        FROM sys_role r
+        INNER JOIN sys_user_role ur ON r.role_id = ur.role_id
+        WHERE ur.user_id = #{userId}
+          AND EXISTS (SELECT 1 FROM sys_user u WHERE u.user_id = #{userId}
+                      AND u.status = 1 AND u.deleted = 0)
+          AND r.status = 1
+          AND r.deleted = 0
+    </select>
+
+    <select id="selectAssignableUsers" resultType="com.micro.platform.system.entity.SysUser">
+        SELECT DISTINCT u.*
+        FROM sys_user u
+        INNER JOIN sys_user_role ur ON u.user_id = ur.user_id
+        INNER JOIN sys_role r ON ur.role_id = r.role_id
+        WHERE u.status = 1 AND u.deleted = 0
+          AND r.status = 1 AND r.deleted = 0
+          AND r.role_code IN ('technician', 'admin')
+        ORDER BY u.nickname
     </select>
 
     <!-- 根据角色 ID 查询用户列表 -->
     <select id="selectUsersByRoleId" resultType="com.micro.platform.system.entity.SysUser">
         SELECT u.*
         FROM sys_user u
-        INNER JOIN sys_user_role ur ON u.user_id = ur.user_id
-        WHERE ur.role_id = #{roleId} AND u.deleted = 0
+        WHERE u.user_id IN (SELECT user_id FROM sys_user_role WHERE role_id = #{roleId})
+          AND u.deleted = 0
     </select>
 
     <!-- 批量删除用户角色关联 -->

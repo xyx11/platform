@@ -30,9 +30,9 @@
         <div class="header-actions">
           <span class="card-title">角色列表</span>
           <div class="card-buttons">
-            <el-button type="primary" @click="handleAdd">新增角色</el-button>
-            <el-button type="danger" :disabled="multiple" @click="handleBatchDelete">批量删除</el-button>
-            <el-button @click="handleExport">导出</el-button>
+            <el-button v-permission="'system:role:add'" type="primary" @click="handleAdd">新增角色</el-button>
+            <el-button v-permission="'system:role:remove'" type="danger" :disabled="multiple" @click="handleBatchDelete">批量删除</el-button>
+            <el-button v-permission="'system:role:query'" @click="handleExport">导出</el-button>
           </div>
         </div>
       </template>
@@ -63,9 +63,9 @@
         <el-table-column prop="createTime" label="创建时间" width="180" align="center" />
         <el-table-column label="操作" width="280" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="handleUpdate(row)">修改</el-button>
-            <el-button link type="danger" size="small" @click="handleDelete(row)">删除</el-button>
-            <el-button link type="warning" size="small" @click="handleAuthMenu(row)">分配权限</el-button>
+            <el-button v-permission="'system:role:edit'" link type="primary" size="small" @click="handleUpdate(row)">修改</el-button>
+            <el-button v-permission="'system:role:remove'" link type="danger" size="small" @click="handleDelete(row)">删除</el-button>
+            <el-button v-permission="'system:role:edit'" link type="warning" size="small" @click="handleAuthMenu(row)">分配权限</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -440,7 +440,7 @@ const handleExport = () => {
     roleCode: queryParams.roleCode,
     status: queryParams.status
   }
-  request.get('/system/role/export', { params, responseType: 'blob' }).then(res => {
+  request.get('/system/role/export', { params }, { responseType: 'blob' }).then(res => {
     downloadExcel(res, '角色数据_' + new Date().getTime() + '.xlsx')
     ElMessage.success('导出成功')
   }).catch(() => {

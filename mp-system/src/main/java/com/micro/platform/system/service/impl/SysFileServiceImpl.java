@@ -5,19 +5,24 @@ import cn.hutool.core.util.IdUtil;
 import com.alibaba.excel.EasyExcel;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.micro.platform.common.core.exception.BusinessException;
 import com.micro.platform.common.core.service.impl.ServiceImplX;
 import com.micro.platform.common.security.util.SecurityUtil;
 import com.micro.platform.system.entity.SysFile;
 import com.micro.platform.system.mapper.SysFileMapper;
 import com.micro.platform.system.service.SysFileService;
+import com.micro.platform.system.utils.UploadFileUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -25,6 +30,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class SysFileServiceImpl extends ServiceImplX<SysFileMapper, SysFile> implements SysFileService {
+
+    private static final Logger log = LoggerFactory.getLogger(SysFileServiceImpl.class);
 
     @Value("${file.upload.path:./uploads}")
     private String uploadPath;
@@ -44,23 +51,15 @@ public class SysFileServiceImpl extends ServiceImplX<SysFileMapper, SysFile> imp
         }
 
         // 生成文件名
-        String originalFilename = file.getOriginalFilename();
-        String extension = originalFilename != null && originalFilename.contains(".")
-            ? originalFilename.substring(originalFilename.lastIndexOf(".")) : "";
-        String fileName = DateUtil.format(new Date(), "yyyyMMdd") + "/" + IdUtil.fastSimpleUUID() + extension;
+        String originalFilename = UploadFileUtils.cleanFileName(file.getOriginalFilename(), "unnamed");
+        String extension = UploadFileUtils.safeExtension(originalFilename);
+        String fileName = DateUtil.format(new Date(), "yyyyMMdd")
+                + "/" + IdUtil.fastSimpleUUID() + extension;
 
-        // 创建上传目录
-        File destDir = new File(uploadPath);
-        if (!destDir.exists()) {
-            destDir.mkdirs();
-        }
-
-        // 保存文件
-        File destFile = new File(uploadPath + "/" + fileName);
-        if (!destFile.getParentFile().exists()) {
-            destFile.getParentFile().mkdirs();
-        }
-        file.transferTo(destFile);
+        // 只允许写入上传根目录内，文件名和扩展名均由服务端清洗。
+        Path destFile = resolveUploadPath(fileName);
+        Files.createDirectories(destFile.getParent());
+        file.transferTo(destFile.toFile());
 
         // 保存数据库
         SysFile sysFile = new SysFile();
@@ -77,13 +76,30 @@ public class SysFileServiceImpl extends ServiceImplX<SysFileMapper, SysFile> imp
     }
 
     @Override
+    public byte[] readFile(Long fileId) throws IOException {
+        SysFile sysFile = getById(fileId);
+        if (sysFile == null) {
+            throw new BusinessException(404, "文件不存在");
+        }
+        Path file = resolveUploadPath(sysFile.getFileName());
+        if (!Files.isRegularFile(file)) {
+            throw new BusinessException(404, "文件不存在或已被删除");
+        }
+        return Files.readAllBytes(file);
+    }
+
+    @Override
     public void removeFile(Long fileId) {
         SysFile sysFile = getById(fileId);
         if (sysFile != null) {
-            // 删除物理文件
-            File tempFile = new File(uploadPath + "/" + sysFile.getFileName());
-            if (tempFile.exists()) {
-                tempFile.delete();
+            // 历史非法路径不删除物理文件，避免逃逸上传目录。
+            try {
+                Path tempFile = resolveUploadPath(sysFile.getFileName());
+                if (Files.isRegularFile(tempFile)) {
+                    Files.deleteIfExists(tempFile);
+                }
+            } catch (IOException | RuntimeException e) {
+                log.warn("跳过非法文件路径的物理删除：{}", sysFile.getFileName());
             }
             // 删除数据库记录
             removeById(fileId);
@@ -170,6 +186,14 @@ public class SysFileServiceImpl extends ServiceImplX<SysFileMapper, SysFile> imp
             return String.format("%.2f MB", size / (1024.0 * 1024.0));
         } else {
             return String.format("%.2f GB", size / (1024.0 * 1024.0 * 1024.0));
+        }
+    }
+
+    private Path resolveUploadPath(String relativeName) {
+        try {
+            return UploadFileUtils.resolveWithin(Path.of(uploadPath), relativeName);
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException(400, e.getMessage());
         }
     }
 }

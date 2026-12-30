@@ -112,7 +112,7 @@ public class FormDataServiceImpl extends ServiceImplX<FormDataMapper, FormData> 
     public void auditFormData(Long id, Integer status, String remark) {
         FormData formData = this.getById(id);
         if (formData == null) {
-            throw new BusinessException("表单数据不存在");
+            throw new BusinessException(404, "表单数据不存在");
         }
 
         formData.setStatus(status);

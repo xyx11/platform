@@ -179,32 +179,55 @@
     </el-dialog>
 
     <!-- 完成任务对话框 -->
-    <el-dialog v-model="completeVisible" title="完成任务" width="700px">
-      <el-form :model="completeForm" label-width="100px">
+    <el-dialog v-model="completeVisible" title="完成任务" width="700px" @closed="handleCompleteDialogClosed">
+      <el-form
+        ref="completeFormRef"
+        :model="completeForm.formValues"
+        :rules="completeFormRules"
+        label-width="100px"
+      >
         <el-form-item label="任务名称">
           <span>{{ currentTask?.taskName }}</span>
         </el-form-item>
 
         <!-- 任务表单 -->
-        <template v-if="taskFormComponents.length > 0">
+        <el-skeleton v-if="formLoading" :rows="3" animated />
+        <el-alert v-else-if="formLoadError" :title="formLoadError" type="error" :closable="false" show-icon>
+          <template #default>
+            <el-button type="primary" link @click="retryTaskForm">重试</el-button>
+          </template>
+        </el-alert>
+        <template v-else-if="taskFormComponents.length > 0">
           <el-divider>任务表单</el-divider>
           <div class="task-form-container">
-            <el-form-item v-for="comp in taskFormComponents" :key="comp.id" :label="comp.label" :required="comp.required">
-              <el-input v-if="comp.type === 'input'" v-model="completeForm.formValues[comp.prop]" :placeholder="comp.placeholder || '请输入'" />
-              <el-input v-else-if="comp.type === 'textarea'" v-model="completeForm.formValues[comp.prop]" type="textarea" :rows="3" :placeholder="comp.placeholder || '请输入'" />
-              <el-input-number v-else-if="comp.type === 'number'" v-model="completeForm.formValues[comp.prop]" :min="0" style="width: 100%" />
-              <el-select v-else-if="comp.type === 'select'" v-model="completeForm.formValues[comp.prop]" :placeholder="comp.placeholder || '请选择'" style="width: 100%">
-                <el-option v-for="opt in parseOptions(comp.options)" :key="opt.value" :label="opt.label" :value="opt.value" />
-              </el-select>
-              <el-radio-group v-else-if="comp.type === 'radio'" v-model="completeForm.formValues[comp.prop]">
-                <el-radio v-for="opt in parseOptions(comp.options)" :key="opt.value" :label="opt.value">{{ opt.label }}</el-radio>
-              </el-radio-group>
-              <el-checkbox-group v-else-if="comp.type === 'checkbox'" v-model="completeForm.formValues[comp.prop]">
-                <el-checkbox v-for="opt in parseOptions(comp.options)" :key="opt.value" :label="opt.value">{{ opt.label }}</el-checkbox>
-              </el-checkbox-group>
-              <el-date-picker v-else-if="comp.type === 'date'" v-model="completeForm.formValues[comp.prop]" type="date" :placeholder="comp.placeholder || '请选择'" style="width: 100%" />
-              <el-date-picker v-else-if="comp.type === 'datetime'" v-model="completeForm.formValues[comp.prop]" type="datetime" :placeholder="comp.placeholder || '请选择'" style="width: 100%" />
-            </el-form-item>
+            <template v-for="(field, index) in taskFormComponents" :key="field.id || index">
+              <div v-if="isStructuralField(field)" class="task-structural-field">
+                <template v-if="field.type === 'heading'">
+                  <div class="task-form-heading">{{ field.label || '分组标题' }}</div>
+                  <div v-if="field.help" class="task-form-tip">{{ field.help }}</div>
+                </template>
+                <template v-else-if="field.type === 'divider'">
+                  <el-divider content-position="left">{{ field.label || '分割线' }}</el-divider>
+                  <div v-if="field.help" class="task-form-tip">{{ field.help }}</div>
+                </template>
+                <template v-else>
+                  <FieldControl
+                    :field="field"
+                    :described-by="field.help && field.type !== 'alert' ? `task-form-help-${index}` : undefined"
+                  />
+                  <div v-if="field.help && field.type !== 'alert'" :id="`task-form-help-${index}`" class="task-form-tip">{{ field.help }}</div>
+                </template>
+              </div>
+              <el-form-item
+                v-else
+                :label="field.label"
+                :required="field.required"
+                :prop="field.prop"
+              >
+                <FieldControl v-model="completeForm.formValues[field.prop]" :field="field" />
+                <div v-if="field.help" class="task-form-tip">{{ field.help }}</div>
+              </el-form-item>
+            </template>
           </div>
         </template>
         <el-empty v-else description="该任务没有配置表单" />
@@ -242,7 +265,7 @@
       </el-form>
       <template #footer>
         <el-button @click="completeVisible = false">取消</el-button>
-        <el-button type="primary" @click="submitComplete">确定</el-button>
+        <el-button type="primary" :disabled="formLoading || !!formLoadError" @click="submitComplete">确定</el-button>
       </template>
     </el-dialog>
 
@@ -273,6 +296,16 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Document, Select, Warning, Clock, Switch, User, Delete, Plus, Search, Refresh } from '@element-plus/icons-vue'
 import request from '@/utils/request'
+import FieldControl from '@/views/tool/build/FieldControl.vue'
+import {
+  normalizeWorkflowFormFields,
+  defaultWorkflowFieldValue,
+  buildWorkflowFormRules
+} from '@/utils/workflowFormSchema.mjs'
+
+function isStructuralField(field) {
+  return ['heading', 'divider', 'tabs', 'alert', 'steps'].includes(field?.type)
+}
 
 const activeTab = ref('todo')
 const loading = ref(false)
@@ -297,7 +330,12 @@ const completeForm = reactive({
   formValues: {}
 })
 
+const completeFormRef = ref(null)
+const completeFormRules = reactive({})
 const taskFormComponents = ref([])
+const formLoading = ref(false)
+const formLoadError = ref('')
+let formRequestId = 0
 
 const newVar = reactive({
   key: '',
@@ -334,12 +372,18 @@ const getList = () => {
     }
   })
     .then(res => {
+      // WorkflowTaskController returns a List for /todo and /done. Older
+      // backends returned a Page object ({records,total}); accept both so the
+      // task form dialog is reachable for both response shapes.
+      const pageData = res.data
+      const list = Array.isArray(pageData) ? pageData : (pageData?.records || [])
+      const pageTotal = Array.isArray(pageData) ? pageData.length : (pageData?.total || 0)
       if (activeTab.value === 'todo') {
-        todoList.value = res.data?.records || []
-        total.value = res.data?.total || 0
+        todoList.value = list
+        total.value = pageTotal
       } else {
-        doneList.value = res.data?.records || []
-        total.value = res.data?.total || 0
+        doneList.value = list
+        total.value = pageTotal
       }
     })
     .catch(() => {})
@@ -403,39 +447,62 @@ const parseOptions = (options) => {
   return Array.isArray(options) ? options : []
 }
 
-// 加载任务表单
-const loadTaskForm = async (taskKey) => {
+// 加载任务表单（同时接受旧版数组和 Form Studio 的 { fields } Schema）
+const loadTaskForm = async (taskKey, requestId = formRequestId) => {
+  formLoading.value = true
+  formLoadError.value = ''
+  taskFormComponents.value = []
+  completeForm.formValues = {}
+  Object.keys(completeFormRules).forEach(key => delete completeFormRules[key])
   try {
-    taskFormComponents.value = []
-    completeForm.formValues = {}
-    const { data } = await request.get(`/system/workflow/form/task/\${taskKey}`)
-    if (data?.formContent) {
-      try {
-        taskFormComponents.value = JSON.parse(data.formContent)
-      } catch (e) {
-        logger.error('任务表单解析失败:', e)
-        if (Array.isArray(data.formContent)) {
-          taskFormComponents.value = data.formContent
-        }
-      }
-    }
+    const { data } = await request.get(`/system/workflow/form/task/${encodeURIComponent(taskKey)}`)
+    if (requestId !== formRequestId) return
+    const fields = normalizeWorkflowFormFields(data?.formContent ?? data?.formSchema)
+    taskFormComponents.value = fields
+    fields.forEach(field => {
+      completeForm.formValues[field.prop] = defaultWorkflowFieldValue(field)
+    })
+    Object.assign(completeFormRules, buildWorkflowFormRules(fields))
   } catch (error) {
+    if (requestId !== formRequestId) return
     logger.error('加载任务表单失败:', error)
     taskFormComponents.value = []
+    completeForm.formValues = {}
+    // A missing task form is a valid empty form; a failed request must not
+    // masquerade as one, or users could complete a task without its fields.
+    if (error?.response?.status === 404 || error?.status === 404) return
+    formLoadError.value = '任务表单加载失败，请重试'
+    ElMessage.error('任务表单加载失败，请重试')
+  } finally {
+    if (requestId === formRequestId) formLoading.value = false
   }
 }
 
 // 完成任务
 const handleComplete = (row) => {
+  const requestId = ++formRequestId
   currentTask.value = row
   completeForm.taskId = row.taskId
   completeForm.variables = [{ key: '', value: '' }]
   completeForm.formValues = {}
+  formLoadError.value = ''
+  formLoading.value = false
+  completeVisible.value = true
   // 加载任务表单
   if (row.taskKey) {
-    loadTaskForm(row.taskKey)
+    loadTaskForm(row.taskKey, requestId)
   }
-  completeVisible.value = true
+}
+
+const retryTaskForm = () => {
+  if (!currentTask.value?.taskKey) return
+  loadTaskForm(currentTask.value.taskKey, ++formRequestId)
+}
+
+const handleCompleteDialogClosed = () => {
+  formRequestId += 1
+  formLoading.value = false
+  formLoadError.value = ''
 }
 
 // 添加变量
@@ -455,8 +522,17 @@ const removeVariable = (index) => {
 }
 
 // 提交完成
-const submitComplete = () => {
+const submitComplete = async () => {
+  if (!completeFormRef.value || formLoading.value || formLoadError.value) return
+  let valid = true
+  await completeFormRef.value.validate().catch(() => { valid = false })
+  if (!valid) return
+
   const variables = {}
+  // 任务表单字段与手填流程变量合并；手填变量同名时以手填值为准
+  taskFormComponents.value.forEach(field => {
+    if (field.prop) variables[field.prop] = completeForm.formValues[field.prop]
+  })
   completeForm.variables.forEach(v => {
     if (v.key) variables[v.key] = v.value
   })
@@ -584,6 +660,22 @@ onMounted(() => {
     max-height: 400px;
     overflow-y: auto;
     margin-bottom: 15px;
+  }
+
+  .task-structural-field {
+    margin-bottom: 18px;
+  }
+
+  .task-form-heading {
+    color: #1d1d1f;
+    font-size: 20px;
+    font-weight: 650;
+    letter-spacing: -.02em;
+    line-height: 1.3;
+  }
+
+  .task-form-container :deep(.el-divider) {
+    margin: 14px 0 10px;
   }
 }
 </style>

@@ -1,15 +1,17 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import ElementPlus from 'element-plus'
-import 'element-plus/dist/index.css'
 import 'element-plus/theme-chalk/dark/css-vars.css'
-import * as ElementPlusIconsVue from '@element-plus/icons-vue'
-import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
 import { ElMessage, ElMessageBox, ElNotification, ElLoading } from 'element-plus'
+import 'element-plus/es/components/loading/style/css'
+import 'element-plus/es/components/message/style/css'
+import 'element-plus/es/components/message-box/style/css'
+import 'element-plus/es/components/notification/style/css'
 
 import App from './App.vue'
 import router from './router'
 import request from './utils/request'
+import permission from './directives/permission'
+import { elementPlusIcons } from './plugins/elementPlusIcons'
 
 // 导入全局组件
 import RightToolbar from './components/RightToolbar.vue'
@@ -21,9 +23,10 @@ const pinia = createPinia()
 // 注册全局组件
 app.component('RightToolbar', RightToolbar)
 app.component('Pagination', Pagination)
+app.directive('permission', permission)
 
-// 注册 Element Plus 图标
-for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
+// 只注册项目实际使用的图标，避免把整套图标打进首屏
+for (const [key, component] of Object.entries(elementPlusIcons)) {
   app.component(key, component)
 }
 
@@ -88,9 +91,5 @@ app.config.globalProperties.resetForm = function(refName) {
 
 app.use(pinia)
 app.use(router)
-app.use(ElementPlus, {
-  locale: zhCn,
-  size: 'default'
-})
 
 app.mount('#app')

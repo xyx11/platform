@@ -1,6 +1,7 @@
 package com.micro.platform.system.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.micro.platform.common.core.annotation.DataScope;
 import com.micro.platform.common.core.service.impl.ServiceImplX;
 import com.micro.platform.system.entity.*;
 import com.micro.platform.system.mapper.*;
@@ -45,6 +46,7 @@ public class SysIndexServiceImpl extends ServiceImplX<SysLoginLogMapper, SysLogi
     }
 
     @Override
+    @DataScope(type = "sys_user", menuId = 6301L)
     public Map<String, Object> getStatistics() {
         Map<String, Object> statistics = new HashMap<>();
 
@@ -112,6 +114,7 @@ public class SysIndexServiceImpl extends ServiceImplX<SysLoginLogMapper, SysLogi
     }
 
     @Override
+    @DataScope(type = "sys_user", menuId = 6301L)
     public Map<String, Object> getUserDistribution() {
         Map<String, Object> distribution = new HashMap<>();
 
@@ -145,6 +148,7 @@ public class SysIndexServiceImpl extends ServiceImplX<SysLoginLogMapper, SysLogi
     /**
      * 获取部门用户分布（前 10 大部门）
      */
+    @DataScope(type = "sys_user", menuId = 6301L)
     public List<Map<String, Object>> getDeptUserDistribution() {
         List<Map<String, Object>> deptData = new ArrayList<>();
 

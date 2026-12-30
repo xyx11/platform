@@ -29,7 +29,7 @@ public class FormRenderServiceImpl implements FormRenderService {
     public Map<String, Object> renderForm(String formCode) {
         FormDefinition form = formDefinitionService.selectByCode(formCode);
         if (form == null) {
-            throw new BusinessException("表单不存在");
+            throw new BusinessException(404, "表单不存在");
         }
 
         if (form.getStatus() != 1) {
@@ -174,7 +174,7 @@ public class FormRenderServiceImpl implements FormRenderService {
     public String getFormSchema(String formCode) {
         FormDefinition form = formDefinitionService.selectByCode(formCode);
         if (form == null) {
-            throw new BusinessException("表单不存在");
+            throw new BusinessException(404, "表单不存在");
         }
         return form.getFormSchema();
     }

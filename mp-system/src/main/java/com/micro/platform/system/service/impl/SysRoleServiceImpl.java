@@ -3,6 +3,7 @@ package com.micro.platform.system.service.impl;
 import com.alibaba.excel.EasyExcel;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.micro.platform.common.core.annotation.DataScope;
 import com.micro.platform.common.core.exception.BusinessException;
 import com.micro.platform.common.core.service.impl.ServiceImplX;
 import com.micro.platform.system.entity.SysRole;
@@ -37,6 +38,7 @@ public class SysRoleServiceImpl extends ServiceImplX<SysRoleMapper, SysRole> imp
     }
 
     @Override
+    @DataScope(type = "sys_user", menuId = 6301L)
     public Page<SysRole> selectRolePage(SysRole role, Integer pageNum, Integer pageSize) {
         Page<SysRole> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<SysRole> wrapper = new LambdaQueryWrapper<>();
@@ -120,6 +122,7 @@ public class SysRoleServiceImpl extends ServiceImplX<SysRoleMapper, SysRole> imp
     }
 
     @Override
+    @DataScope(type = "sys_user", menuId = 6301L)
     public Map<String, Object> getRoleStats(Long roleId) {
         Map<String, Object> stats = new HashMap<>();
 
@@ -146,7 +149,7 @@ public class SysRoleServiceImpl extends ServiceImplX<SysRoleMapper, SysRole> imp
             // 统计指定角色
             SysRole r = getById(roleId);
             if (r == null) {
-                throw new BusinessException("角色不存在");
+                throw new BusinessException(404, "角色不存在");
             }
 
             stats.put("roleId", roleId);
@@ -163,6 +166,7 @@ public class SysRoleServiceImpl extends ServiceImplX<SysRoleMapper, SysRole> imp
     }
 
     @Override
+    @DataScope(type = "sys_user", menuId = 6301L)
     public int getRoleUserCount(Long roleId) {
         if (roleId == null) {
             return 0;
@@ -172,6 +176,7 @@ public class SysRoleServiceImpl extends ServiceImplX<SysRoleMapper, SysRole> imp
     }
 
     @Override
+    @DataScope(type = "sys_user", menuId = 6301L)
     public List<Map<String, Object>> getRoleUsers(Long roleId) {
         List<Map<String, Object>> users = new ArrayList<>();
         if (roleId == null) {
@@ -199,7 +204,7 @@ public class SysRoleServiceImpl extends ServiceImplX<SysRoleMapper, SysRole> imp
         // 检查角色是否存在
         SysRole role = getById(roleId);
         if (role == null) {
-            throw new BusinessException("角色不存在");
+            throw new BusinessException(404, "角色不存在");
         }
 
         // 先删除原有的用户角色关联
@@ -217,7 +222,7 @@ public class SysRoleServiceImpl extends ServiceImplX<SysRoleMapper, SysRole> imp
         // 检查角色是否存在
         SysRole role = getById(roleId);
         if (role == null) {
-            throw new BusinessException("角色不存在");
+            throw new BusinessException(404, "角色不存在");
         }
 
         // 从角色移除用户

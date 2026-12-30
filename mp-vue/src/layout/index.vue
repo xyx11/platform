@@ -124,7 +124,7 @@
               {{ visitedViews.length }}/{{ MAX_TABS }}
             </span>
             <el-dropdown :hide-on-click="false">
-              <div class="extra-btn">
+              <div class="extra-btn" role="button" tabindex="0" aria-label="标签页操作" title="标签页操作">
                 <el-icon :size="16"><MoreFilled /></el-icon>
               </div>
               <template #dropdown>
@@ -292,7 +292,7 @@
               {{ visitedViews.length }}/{{ MAX_TABS }}
             </span>
             <el-dropdown :hide-on-click="false">
-              <div class="extra-btn">
+              <div class="extra-btn" role="button" tabindex="0" aria-label="标签页操作" title="标签页操作">
                 <el-icon :size="16"><MoreFilled /></el-icon>
               </div>
               <template #dropdown>
@@ -377,6 +377,7 @@
 
 <script setup>
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
+import { hasPermission } from '@/utils/permission'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import NoticeIcon from '@/components/NoticeIcon.vue'
@@ -415,48 +416,32 @@ const currentContextMenuPath = ref('')
 const activeMenu = computed(() => route.path)
 const currentRoute = computed(() => route.matched[route.matched.length - 1])
 
-const menuRoutes = [
+const allMenuRoutes = [
   { path: '/dashboard', name: 'Dashboard', meta: { title: '首页', icon: 'HomeFilled' } },
   {
     path: '/system',
     redirect: '/system/user',
     meta: { title: '系统管理', icon: 'Setting' },
     children: [
-      { path: '/system/user', name: 'SysUser', meta: { title: '用户管理', icon: 'User' } },
-      { path: '/system/role', name: 'SysRole', meta: { title: '角色管理', icon: 'Avatar' } },
-      { path: '/system/menu', name: 'SysMenu', meta: { title: '菜单管理', icon: 'Menu' } },
-      { path: '/system/dept', name: 'SysDept', meta: { title: '部门管理', icon: 'OfficeBuilding' } },
-      { path: '/system/dict', name: 'SysDict', meta: { title: '字典管理', icon: 'Collection' } },
-      { path: '/system/post', name: 'SysPost', meta: { title: '岗位管理', icon: 'Postcard' } },
-      { path: '/system/config', name: 'SysConfig', meta: { title: '参数设置', icon: 'Tools' } },
-      { path: '/system/log', name: 'SysLog', meta: { title: '操作日志', icon: 'Document' } },
-      { path: '/system/loginlog', name: 'SysLoginLog', meta: { title: '登录日志', icon: 'Document' } },
-      { path: '/system/notice', name: 'SysNotice', meta: { title: '通知公告', icon: 'Bell' } },
-      { path: '/system/command', name: 'SysCommand', meta: { title: '命令执行', icon: 'Tools' } },
-      { path: '/system/todo', name: 'SysTodo', meta: { title: '待办事项', icon: 'Clock' } },
-      { path: '/system/workflow/stats', name: 'WorkflowStats', meta: { title: '工作流统计', icon: 'TrendCharts' } },
-      { path: '/system/workflow-designer', name: 'WorkflowDesigner', meta: { title: '流程设计器', icon: 'EditPen' } },
-      { path: '/system/workflow-form', name: 'WorkflowForm', meta: { title: '流程表单', icon: 'FileText' } },
-      { path: '/system/workflow-definition', name: 'WorkflowDefinition', meta: { title: '流程定义', icon: 'Flowchart' } },
-      { path: '/system/process-instance', name: 'ProcessInstance', meta: { title: '流程实例监控', icon: 'Monitor' } },
+      { path: '/system/user', name: 'SysUser', meta: { title: '用户管理', icon: 'User', permission: 'system:user:query' } },
+      { path: '/system/role', name: 'SysRole', meta: { title: '角色管理', icon: 'Avatar', permission: 'system:role:query' } },
+      { path: '/system/menu', name: 'SysMenu', meta: { title: '菜单管理', icon: 'Menu', permission: 'system:menu:query' } },
+      { path: '/system/dept', name: 'SysDept', meta: { title: '部门管理', icon: 'OfficeBuilding', permission: 'system:dept:query' } },
+      { path: '/system/dict', name: 'SysDict', meta: { title: '字典管理', icon: 'Collection', permission: 'system:dict:query' } },
+      { path: '/system/post', name: 'SysPost', meta: { title: '岗位管理', icon: 'Postcard', permission: 'system:post:query' } },
+      { path: '/system/config', name: 'SysConfig', meta: { title: '参数设置', icon: 'Tools', permission: 'system:config:query' } },
+      { path: '/system/log', name: 'SysLog', meta: { title: '操作日志', icon: 'Document', permission: 'system:log:query' } },
+      { path: '/system/loginlog', name: 'SysLoginLog', meta: { title: '登录日志', icon: 'Document', permission: 'system:loginlog:query' } },
+      { path: '/system/notice', name: 'SysNotice', meta: { title: '通知公告', icon: 'Bell', permission: 'system:notice:query' } },
+      { path: '/system/workorder', name: 'MaintWorkOrder', meta: { title: '维修工单', icon: 'Tools', permission: 'workorder:query' } },
+      { path: '/system/data-permission', name: 'DataPermission', meta: { title: '数据权限', icon: 'Lock', permission: 'system:data-permission:query' } },
+      { path: '/system/todo', name: 'SysTodo', meta: { title: '待办事项', icon: 'Clock', permission: 'system:todo:query' } },
+      { path: '/system/workflow/stats', name: 'WorkflowStats', meta: { title: '工作流统计', icon: 'TrendCharts', permission: 'system:workflow:query' } },
+      { path: '/system/workflow-designer', name: 'WorkflowDesigner', meta: { title: '流程设计器', icon: 'EditPen', permission: 'system:workflow:query' } },
+      { path: '/system/workflow-form', name: 'WorkflowForm', meta: { title: '流程表单', icon: 'FileText', permission: 'system:workflow:query' } },
+      { path: '/system/workflow-definition', name: 'WorkflowDefinition', meta: { title: '流程定义', icon: 'Flowchart', permission: 'system:workflow:query' } },
+      { path: '/system/process-instance', name: 'ProcessInstance', meta: { title: '流程实例监控', icon: 'Monitor', permission: 'system:workflow:query' } },
       { path: '/system/task', name: 'TaskManagement', meta: { title: '任务管理', icon: 'List' } }
-    ]
-  },
-  {
-    path: '/job',
-    redirect: '/job/list',
-    meta: { title: '定时任务', icon: 'Timer' },
-    children: [
-      { path: '/job/list', name: 'JobList', meta: { title: '任务管理', icon: 'List' } },
-      { path: '/job/log', name: 'JobLog', meta: { title: '任务日志', icon: 'Document' } }
-    ]
-  },
-  {
-    path: '/generator',
-    redirect: '/generator/table',
-    meta: { title: '代码生成', icon: 'Grid' },
-    children: [
-      { path: '/generator/table', name: 'GeneratorTable', meta: { title: '数据表', icon: 'Grid' } }
     ]
   },
   {
@@ -480,6 +465,16 @@ const menuRoutes = [
     ]
   }
 ]
+
+const menuRoutes = computed(() => allMenuRoutes
+  .map(route => ({
+    ...route,
+    children: route.children
+      ? route.children.filter(child => !child.meta?.permission || hasPermission(child.meta.permission))
+      : undefined
+  }))
+  .filter(route => (!route.meta?.permission || hasPermission(route.meta.permission))
+    && (!route.children || route.children.length > 0)))
 
 const getChildPath = (route) => {
   if (route.redirect) return route.redirect
@@ -507,13 +502,13 @@ const getIcon = (route) => {
 }
 
 const handleMenuSelect = (index) => {
-  const targetRoute = menuRoutes.find(r => r.path === index)
+  const targetRoute = menuRoutes.value.find(r => r.path === index)
   if (targetRoute && targetRoute.redirect) {
     router.push(targetRoute.redirect)
     return
   }
   let foundRoute = null
-  menuRoutes.forEach(r => {
+  menuRoutes.value.forEach(r => {
     if (r.children) {
       const child = r.children.find(c => c.path === index)
       if (child) foundRoute = child
@@ -757,7 +752,10 @@ const handleCommand = (command) => {
       type: 'warning'
     }).then(() => {
       localStorage.removeItem('access_token')
+      localStorage.removeItem('refresh_token')
       localStorage.removeItem('user_info')
+      localStorage.removeItem('user_permissions')
+      localStorage.removeItem('user_roles')
       ElMessage.success('已退出登录')
       router.push('/login')
     })
@@ -2056,4 +2054,3 @@ html.dark {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
 }
-

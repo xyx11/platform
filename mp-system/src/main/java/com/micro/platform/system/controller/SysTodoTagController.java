@@ -1,5 +1,6 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.micro.platform.common.core.result.Result;
 import com.micro.platform.common.log.annotation.OperationLog;
 import com.micro.platform.common.log.annotation.OperationType;
@@ -7,7 +8,6 @@ import com.micro.platform.system.entity.SysTodoTag;
 import com.micro.platform.system.service.SysTodoTagService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -35,12 +35,12 @@ public class SysTodoTagController {
     @Operation(summary = "获取标签详情")
     @GetMapping("/{id}")
     public Result<SysTodoTag> get(@PathVariable Long id) {
-        return Result.success(sysTodoTagService.getById(id));
+        return Result.success(sysTodoTagService.getAccessibleTag(id));
     }
 
     @Operation(summary = "新增标签")
     @OperationLog(module = "待办标签", type = OperationType.INSERT, description = "新增标签")
-    @PreAuthorize("hasAuthority('system:todo:add')")
+    @SaCheckPermission("system:todo:add")
     @PostMapping
     public Result<SysTodoTag> add(@RequestBody SysTodoTag tag) {
         return Result.success(sysTodoTagService.createTag(tag));
@@ -48,7 +48,7 @@ public class SysTodoTagController {
 
     @Operation(summary = "修改标签")
     @OperationLog(module = "待办标签", type = OperationType.UPDATE, description = "修改标签")
-    @PreAuthorize("hasAuthority('system:todo:edit')")
+    @SaCheckPermission("system:todo:edit")
     @PutMapping
     public Result<Void> edit(@RequestBody SysTodoTag tag) {
         sysTodoTagService.updateTag(tag);
@@ -57,7 +57,7 @@ public class SysTodoTagController {
 
     @Operation(summary = "删除标签")
     @OperationLog(module = "待办标签", type = OperationType.DELETE, description = "删除标签")
-    @PreAuthorize("hasAuthority('system:todo:remove')")
+    @SaCheckPermission("system:todo:remove")
     @DeleteMapping("/{id}")
     public Result<Void> remove(@PathVariable Long id) {
         sysTodoTagService.deleteTag(id);
@@ -66,7 +66,7 @@ public class SysTodoTagController {
 
     @Operation(summary = "为待办添加标签")
     @OperationLog(module = "待办标签", type = OperationType.INSERT, description = "为待办添加标签")
-    @PreAuthorize("hasAuthority('system:todo:edit')")
+    @SaCheckPermission("system:todo:edit")
     @PostMapping("/todo/{todoId}")
     public Result<Void> addTagsToTodo(@PathVariable Long todoId, @RequestBody List<Long> tagIds) {
         sysTodoTagService.addTagsToTodo(todoId, tagIds);
@@ -75,7 +75,7 @@ public class SysTodoTagController {
 
     @Operation(summary = "移除待办标签")
     @OperationLog(module = "待办标签", type = OperationType.DELETE, description = "移除待办标签")
-    @PreAuthorize("hasAuthority('system:todo:edit')")
+    @SaCheckPermission("system:todo:edit")
     @DeleteMapping("/todo/{todoId}")
     public Result<Void> removeTagsFromTodo(@PathVariable Long todoId, @RequestBody List<Long> tagIds) {
         sysTodoTagService.removeTagsFromTodo(todoId, tagIds);

@@ -1,10 +1,10 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.micro.platform.common.core.result.Result;
 import com.micro.platform.system.service.SysIndexService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -33,28 +33,28 @@ public class SysIndexController {
     }
 
     @Operation(summary = "获取访问趋势")
-    @PreAuthorize("hasAuthority('system:index:query')")
+    @SaCheckPermission("system:index:query")
     @GetMapping("/visitTrend")
     public Result<Map<String, Object>> getVisitTrend() {
         return Result.success(sysIndexService.getVisitTrend());
     }
 
     @Operation(summary = "获取用户分布")
-    @PreAuthorize("hasAuthority('system:index:query')")
+    @SaCheckPermission("system:index:query")
     @GetMapping("/userDistribution")
     public Result<Map<String, Object>> getUserDistribution() {
         return Result.success(sysIndexService.getUserDistribution());
     }
 
     @Operation(summary = "获取热门操作统计")
-    @PreAuthorize("hasAuthority('system:index:query')")
+    @SaCheckPermission("system:index:query")
     @GetMapping("/hotOperations")
     public Result<Map<String, Object>> getHotOperations() {
         return Result.success(((com.micro.platform.system.service.impl.SysIndexServiceImpl)sysIndexService).getHotOperations());
     }
 
     @Operation(summary = "获取部门用户分布")
-    @PreAuthorize("hasAuthority('system:index:query')")
+    @SaCheckPermission("system:index:query")
     @GetMapping("/deptDistribution")
     public Result<List<Map<String, Object>>> getDeptDistribution() {
         return Result.success(((com.micro.platform.system.service.impl.SysIndexServiceImpl)sysIndexService).getDeptUserDistribution());

@@ -25,17 +25,17 @@
       <!-- 操作按钮 -->
       <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
-          <el-button type="primary" plain @click="handleAdd">
+          <el-button v-permission="'system:notice:add'" type="primary" plain @click="handleAdd">
             <el-icon><Plus /></el-icon> 新增
           </el-button>
         </el-col>
         <el-col :span="1.5">
-          <el-button type="danger" plain :disabled="multiple" @click="handleDelete">
+          <el-button v-permission="'system:notice:remove'" type="danger" plain :disabled="multiple" @click="handleDelete">
             <el-icon><Delete /></el-icon> 删除
           </el-button>
         </el-col>
         <el-col :span="1.5">
-          <el-button type="success" plain @click="handleExport">
+          <el-button v-permission="'system:notice:query'" type="success" plain @click="handleExport">
             <el-icon><Download /></el-icon> 导出
           </el-button>
         </el-col>
@@ -92,10 +92,10 @@
             <el-button type="primary" link icon="View" @click="handleView(row)">
               详情
             </el-button>
-            <el-button type="primary" link icon="Edit" @click="handleUpdate(row)">
+            <el-button v-permission="'system:notice:edit'" type="primary" link icon="Edit" @click="handleUpdate(row)">
               编辑
             </el-button>
-            <el-button type="danger" link icon="Delete" @click="handleDelete(row)">
+            <el-button v-permission="'system:notice:remove'" type="danger" link icon="Delete" @click="handleDelete(row)">
               删除
             </el-button>
           </template>
@@ -368,7 +368,7 @@ function handleExport() {
     noticeType: queryParams.value.noticeType,
     status: queryParams.value.status
   }
-  request.get('/system/notice/export', { params, responseType: 'blob' }).then(res => {
+  request.get('/system/notice/export', { params }, { responseType: 'blob' }).then(res => {
     downloadExcel(res, '通知公告_' + new Date().getTime() + '.xlsx')
     ElMessage.success('导出成功')
   })

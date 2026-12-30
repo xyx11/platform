@@ -9,6 +9,8 @@ import java.util.stream.Collectors;
  */
 public class StringUtils {
 
+    private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
+
     /**
      * 检查字符串是否为空（null、空字符串、纯空格）
      */
@@ -533,10 +535,9 @@ public class StringUtils {
      */
     public static String randomString(int length) {
         String chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-        Random random = new Random();
         StringBuilder sb = new StringBuilder(length);
         for (int i = 0; i < length; i++) {
-            sb.append(chars.charAt(random.nextInt(chars.length())));
+            sb.append(chars.charAt(RANDOM.nextInt(chars.length())));
         }
         return sb.toString();
     }
@@ -545,10 +546,9 @@ public class StringUtils {
      * 生成随机数字字符串
      */
     public static String randomNumeric(int length) {
-        Random random = new Random();
         StringBuilder sb = new StringBuilder(length);
         for (int i = 0; i < length; i++) {
-            sb.append(random.nextInt(10));
+            sb.append(RANDOM.nextInt(10));
         }
         return sb.toString();
     }

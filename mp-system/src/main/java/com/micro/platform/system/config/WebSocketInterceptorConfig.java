@@ -16,6 +16,7 @@ public class WebSocketInterceptorConfig implements WebSocketMessageBrokerConfigu
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        // 空实现，用于扩展
+        registration.interceptors(new WebSocketAuthChannelInterceptor());
+        log.info("WebSocket STOMP 通道认证拦截器已启用");
     }
 }

@@ -23,14 +23,6 @@ spring:
             class: javax.net.ssl.SSLSocketFactory
   main:
     allow-bean-definition-overriding: true
-  cloud:
-    nacos:
-      discovery:
-        server-addr: 127.0.0.1:8848
-        namespace: public
-        group: DEFAULT_GROUP
-      config:
-        enabled: false
   data:
     redis:
       host: localhost
@@ -38,6 +30,37 @@ spring:
       database: 0
   jackson:
     type-id-handling: disabled
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=1000,expireAfterWrite=30m
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # 通知模板里包含 ${var} 字面量，关闭 Flyway 占位符替换
+    placeholder-replacement: false
+    # Existing databases are baselined at V1; new/empty databases run V1 then V2.
+    baseline-on-migrate: true
+    baseline-version: 1
+
+# 消息与通知生产化配置
+notification:
+  message:
+    # 站内信保留天数；发送时写入 expire_time，定时任务按保留期清理
+    retention-days: 90
+    cleanup-enabled: true
+    cleanup-cron: "0 30 3 * * ?"
+  email:
+    # 默认关闭；配置真实 SMTP 后再开启，避免占位账号触发真实外连
+    enabled: false
+    batch-size: 20
+    max-retry: 3
+    dispatch-interval-ms: 60000
+    dispatch-initial-delay-ms: 30000
+    stale-sending-minutes: 10
+  todo-reminder:
+    # 旧待办邮件提醒任务默认关闭
+    enabled: false
 
 # 短信服务配置
 sms:
@@ -70,9 +93,11 @@ sa-token:
   token-name: Authorization
   timeout: 86400
   active-timeout: -1
-  is-concurrent: true
-  is-share: true
+  is-concurrent: ${SA_TOKEN_IS_CONCURRENT:true}
+  is-share: ${SA_TOKEN_IS_SHARE:true}
+  max-login-count: ${SA_TOKEN_MAX_LOGIN_COUNT:12}
   token-style: uuid
+  token-prefix: Bearer
   is-log: true
   is-print: true
   interceptor:
@@ -85,6 +110,26 @@ springdoc:
   swagger-ui:
     enabled: true
     path: /swagger-ui.html
+
+# Actuator配置
+management:
+  health:
+    # 本机/私有化环境未配置 SMTP，避免 mail health 把整体健康拉成 DOWN
+    mail:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        # 只暴露健康/版本；metrics/prometheus 走内网或后续加独立管理端口与鉴权
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+  info:
+    build:
+      enabled: true
+    env:
+      enabled: false
 
 knife4j:
   enable: true

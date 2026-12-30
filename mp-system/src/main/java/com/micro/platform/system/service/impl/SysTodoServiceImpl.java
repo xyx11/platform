@@ -3,6 +3,7 @@ package com.micro.platform.system.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.micro.platform.common.core.service.impl.ServiceImplX;
+import com.micro.platform.common.core.exception.BusinessException;
 import com.micro.platform.common.security.util.SecurityUtil;
 import com.micro.platform.system.entity.SysTodo;
 import com.micro.platform.system.mapper.SysTodoMapper;
@@ -10,12 +11,14 @@ import com.micro.platform.system.service.SysTodoService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 待办事项服务实现类
@@ -62,8 +65,10 @@ public class SysTodoServiceImpl extends ServiceImplX<SysTodoMapper, SysTodo> imp
     @Override
     public void completeTodo(Long todoId) {
         log.info("完成待办：{}", todoId);
-        SysTodo todo = new SysTodo();
-        todo.setTodoId(todoId);
+        SysTodo todo = requireEditableTodo(todoId);
+        if (Objects.equals(todo.getStatus(), 1)) {
+            return;
+        }
         todo.setStatus(1);
         todo.setActualTime(LocalDateTime.now());
         updateById(todo);
@@ -72,22 +77,46 @@ public class SysTodoServiceImpl extends ServiceImplX<SysTodoMapper, SysTodo> imp
     @Override
     public void cancelTodo(Long todoId) {
         log.info("取消待办：{}", todoId);
-        SysTodo todo = new SysTodo();
-        todo.setTodoId(todoId);
+        SysTodo todo = requireEditableTodo(todoId);
         todo.setStatus(2);
         updateById(todo);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void batchComplete(List<Long> todoIds) {
+        if (todoIds == null || todoIds.isEmpty()) {
+            return;
+        }
         log.info("批量完成待办：{} 个", todoIds.size());
         for (Long todoId : todoIds) {
-            SysTodo todo = new SysTodo();
-            todo.setTodoId(todoId);
+            SysTodo todo = requireEditableTodo(todoId);
+            if (Objects.equals(todo.getStatus(), 1)) {
+                continue;
+            }
             todo.setStatus(1);
             todo.setActualTime(LocalDateTime.now());
             updateById(todo);
         }
+    }
+
+    /**
+     * 待办本人可操作自己的待办；非本人需要 system:todo:edit 管理权限。
+     * 失败时抛出 403 业务码，批量完成由事务整体回滚。
+     */
+    private SysTodo requireEditableTodo(Long todoId) {
+        if (todoId == null) {
+            throw new BusinessException(400, "待办 ID 不能为空");
+        }
+        SysTodo todo = getById(todoId);
+        if (todo == null) {
+            throw new BusinessException(404, "待办不存在");
+        }
+        boolean owner = Objects.equals(todo.getUserId(), SecurityUtil.getUserId());
+        if (!owner && !SecurityUtil.hasPermission("system:todo:edit")) {
+            throw new BusinessException(403, "无权操作该待办事项");
+        }
+        return todo;
     }
 
     @Override

@@ -15,7 +15,7 @@
               <span>分布式架构</span>
             </div>
             <div class="feature-item">
-              <el-icon><Shield /></el-icon>
+              <el-icon><Lock /></el-icon>
               <span>安全可靠</span>
             </div>
             <div class="feature-item">
@@ -108,7 +108,38 @@
                 <span v-else>登录中...</span>
               </el-button>
             </el-form-item>
+
+            <template v-if="oidcConfig.enabled">
+              <el-divider>或</el-divider>
+              <el-button size="large" class="login-btn" @click="handleOidcLogin">
+                {{ oidcConfig.providerName }}
+              </el-button>
+            </template>
           </el-form>
+
+          <el-dialog v-model="mfaVisible" title="二次验证" width="360px" :close-on-click-modal="false">
+            <p class="mfa-tip">请输入身份验证器中的 6 位验证码</p>
+            <el-input v-model="mfaCode" maxlength="16" size="large" placeholder="6 位验证码或恢复码"
+                      @keyup.enter="submitMfa" />
+            <template #footer>
+              <el-button @click="mfaVisible = false">取消</el-button>
+              <el-button type="primary" :loading="mfaLoading" @click="submitMfa">验证</el-button>
+            </template>
+          </el-dialog>
+
+          <el-dialog v-model="passwordExpiredVisible" title="密码已过期" width="400px"
+                     :close-on-click-modal="false" :show-close="false">
+            <p class="mfa-tip">请设置新密码（至少 8 位，含大写/小写/数字）</p>
+            <el-input v-model="expirePassword" type="password" show-password
+                      size="large" placeholder="新密码" class="expire-input" />
+            <el-input v-model="expireConfirm" type="password" show-password
+                      size="large" placeholder="确认新密码" class="expire-input" />
+            <template #footer>
+              <el-button type="primary" :loading="expireLoading" @click="submitExpiredPassword">
+                修改并登录
+              </el-button>
+            </template>
+          </el-dialog>
         </div>
 
         <div class="login-footer">
@@ -135,6 +166,16 @@ const goToResetPassword = () => {
 }
 const loading = ref(false)
 const captchaImg = ref('')
+const oidcConfig = ref({ enabled: false, providerName: '企业登录' })
+const mfaVisible = ref(false)
+const mfaCode = ref('')
+const mfaTicket = ref('')
+const mfaLoading = ref(false)
+const passwordExpiredVisible = ref(false)
+const passwordTicket = ref('')
+const expirePassword = ref('')
+const expireConfirm = ref('')
+const expireLoading = ref(false)
 
 const loginForm = reactive({
   username: 'admin',
@@ -169,25 +210,12 @@ const handleLogin = async () => {
     if (valid) {
       loading.value = true
       const loginData = {
-        '@class': 'com.micro.platform.auth.dto.LoginRequest',
         ...loginForm,
         userAgent: navigator.userAgent
       }
       try {
         const res = await request.post('/auth/login', loginData)
-        const { accessToken, username, nickname, avatar, userId } = res.data
-        localStorage.setItem('access_token', accessToken)
-        localStorage.setItem('user_info', JSON.stringify({
-          userId,
-          username,
-          nickname,
-          avatar
-        }))
-        ElMessage.success('登录成功')
-        // 延迟跳转，确保消息显示完成
-        setTimeout(() => {
-          router.replace({ path: '/dashboard' })
-        }, 300)
+        handleLoginResponse(res.data)
       } catch (error) {
         // 登录失败
         // 静默刷新验证码，不显示错误提示
@@ -206,8 +234,95 @@ const handleLogin = async () => {
   })
 }
 
+const handleLoginResponse = async (data) => {
+  if (data?.mfaRequired) {
+    mfaTicket.value = data.mfaTicket
+    mfaCode.value = ''
+    mfaVisible.value = true
+    return
+  }
+  if (data?.passwordExpired) {
+    passwordTicket.value = data.passwordTicket
+    expirePassword.value = ''
+    expireConfirm.value = ''
+    passwordExpiredVisible.value = true
+    return
+  }
+  await finishLogin(data)
+}
+
+const submitExpiredPassword = () => {
+  if (!expirePassword.value || expirePassword.value.length < 8) {
+    ElMessage.warning('新密码至少 8 位')
+    return
+  }
+  if (expirePassword.value !== expireConfirm.value) {
+    ElMessage.warning('两次输入的密码不一致')
+    return
+  }
+  expireLoading.value = true
+  request.post('/auth/password/expire', {
+    ticket: passwordTicket.value,
+    newPassword: expirePassword.value
+  }).then(res => {
+    passwordExpiredVisible.value = false
+    handleLoginResponse(res.data)
+  }).finally(() => { expireLoading.value = false })
+}
+
+const finishLogin = async (data) => {
+  const { accessToken, refreshToken, username, nickname, avatar, userId } = data
+  localStorage.setItem('access_token', accessToken)
+  if (refreshToken) localStorage.setItem('refresh_token', refreshToken)
+  localStorage.setItem('user_info', JSON.stringify({ userId, username, nickname, avatar }))
+  try {
+    const me = await request.get('/auth/me', {}, { cache: false })
+    localStorage.setItem('user_permissions', JSON.stringify(me.data.permissions || []))
+    localStorage.setItem('user_roles', JSON.stringify(me.data.roles || []))
+  } catch (e) {
+    localStorage.setItem('user_permissions', JSON.stringify([]))
+    localStorage.setItem('user_roles', JSON.stringify([]))
+  }
+  ElMessage.success('登录成功')
+  setTimeout(() => router.replace({ path: '/dashboard' }), 300)
+}
+
+const submitMfa = () => {
+  if (!mfaCode.value || mfaCode.value.length < 6) {
+    ElMessage.warning('请输入 6 位验证码')
+    return
+  }
+  mfaLoading.value = true
+  request.post('/auth/mfa/verify', { ticket: mfaTicket.value, code: mfaCode.value })
+    .then(res => {
+      mfaVisible.value = false
+      handleLoginResponse(res.data)
+    })
+    .catch(error => {
+      mfaCode.value = ''
+      const body = error?.response?.data
+      if (body?.code === 429 || (body?.code === 400 && /过期|次数过多/.test(body.message || ''))) {
+        mfaVisible.value = false
+        ElMessage.error(body.message || '验证失败，请重新登录')
+        getCaptcha()
+      } else {
+        ElMessage.error('验证码错误，可重试')
+      }
+    })
+    .finally(() => { mfaLoading.value = false })
+}
+
+const handleOidcLogin = () => {
+  request.get('/auth/oidc/authorize', {}, { cache: false }).then(res => {
+    window.location.href = res.data.authorizationUrl
+  })
+}
+
 onMounted(() => {
   getCaptcha()
+  request.get('/auth/oidc/config', {}, { cache: false }).then(res => {
+    oidcConfig.value = res.data || { enabled: false, providerName: '企业登录' }
+  }).catch(() => {})
 })
 </script>
 

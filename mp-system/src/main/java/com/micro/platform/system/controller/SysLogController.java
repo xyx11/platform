@@ -1,5 +1,6 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.micro.platform.common.core.result.Result;
 import com.micro.platform.common.log.annotation.OperationLog;
@@ -8,7 +9,6 @@ import com.micro.platform.system.entity.SysOperationLog;
 import com.micro.platform.system.service.SysOperationLogService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.ResponseEntity;
 import java.net.URLEncoder;
 import org.springframework.web.bind.annotation.*;
@@ -31,7 +31,7 @@ public class SysLogController {
     }
 
     @Operation(summary = "获取操作日志列表")
-    @PreAuthorize("hasAuthority('system:log:query')")
+    @SaCheckPermission("system:log:query")
     @GetMapping("/list")
     public Result<Page<SysOperationLog>> list(SysOperationLog log,
                                               @RequestParam(defaultValue = "1") Integer pageNum,
@@ -41,7 +41,7 @@ public class SysLogController {
     }
 
     @Operation(summary = "获取操作日志详情")
-    @PreAuthorize("hasAuthority('system:log:query')")
+    @SaCheckPermission("system:log:query")
     @GetMapping("/{id}")
     public Result<SysOperationLog> get(@PathVariable Long id) {
         return Result.success(sysOperationLogService.getById(id));
@@ -49,7 +49,7 @@ public class SysLogController {
 
     @Operation(summary = "删除操作日志")
     @OperationLog(module = "操作日志", type = OperationType.DELETE, description = "删除操作日志")
-    @PreAuthorize("hasAuthority('system:log:remove')")
+    @SaCheckPermission("system:log:remove")
     @DeleteMapping("/{id}")
     public Result<Void> remove(@PathVariable Long id) {
         sysOperationLogService.removeById(id);
@@ -58,7 +58,7 @@ public class SysLogController {
 
     @Operation(summary = "批量删除操作日志")
     @OperationLog(module = "操作日志", type = OperationType.DELETE, description = "批量删除操作日志")
-    @PreAuthorize("hasAuthority('system:log:remove')")
+    @SaCheckPermission("system:log:remove")
     @DeleteMapping("/batch")
     public Result<Void> batchRemove(@RequestBody List<Long> ids) {
         sysOperationLogService.removeByIds(ids);
@@ -67,7 +67,7 @@ public class SysLogController {
 
     @Operation(summary = "清空操作日志")
     @OperationLog(module = "操作日志", type = OperationType.CLEAN, description = "清空操作日志")
-    @PreAuthorize("hasAuthority('system:log:remove')")
+    @SaCheckPermission("system:log:remove")
     @DeleteMapping("/clear")
     public Result<Void> clear() {
         sysOperationLogService.clean();
@@ -76,7 +76,7 @@ public class SysLogController {
 
     @Operation(summary = "导出操作日志")
     @OperationLog(module = "操作日志", type = OperationType.EXPORT, description = "导出操作日志")
-    @PreAuthorize("hasAuthority('system:log:query')")
+    @SaCheckPermission("system:log:query")
     @GetMapping("/export")
     public ResponseEntity<byte[]> export(SysOperationLog log) throws Exception {
         byte[] data = sysOperationLogService.exportOperationLog(log);
@@ -88,7 +88,7 @@ public class SysLogController {
     }
 
     @Operation(summary = "获取操作日志统计信息")
-    @PreAuthorize("hasAuthority('system:log:query')")
+    @SaCheckPermission("system:log:query")
     @GetMapping("/stats")
     public Result<Map<String, Object>> stats() {
         return Result.success(sysOperationLogService.getOperationLogStats());

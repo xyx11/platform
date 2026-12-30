@@ -2,6 +2,7 @@ package com.micro.platform.system.service.impl;
 
 import com.alibaba.excel.EasyExcel;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.micro.platform.common.core.annotation.DataScope;
 import com.micro.platform.common.core.exception.BusinessException;
 import com.micro.platform.common.core.service.impl.ServiceImplX;
 import com.micro.platform.system.entity.SysDept;
@@ -55,7 +56,6 @@ public class SysDeptServiceImpl extends ServiceImplX<SysDeptMapper, SysDept> imp
     }
 
     @Override
-    @Cacheable(value = "deptList", key = "'list:' + (#dept.dictType ?: 'all')", unless = "#result == null")
     public List<SysDept> selectDeptList(SysDept dept) {
         LambdaQueryWrapper<SysDept> wrapper = new LambdaQueryWrapper<>();
         wrapper.like(StringUtils.hasText(dept.getDeptName()), SysDept::getDeptName, dept.getDeptName())
@@ -68,6 +68,7 @@ public class SysDeptServiceImpl extends ServiceImplX<SysDeptMapper, SysDept> imp
     }
 
     @Override
+    @Cacheable(value = "deptList", key = "'list:' + (#dept.deptName ?: '') + ':' + (#dept.status ?: 'all')", unless = "#result == null")
     public List<SysDept> selectDeptTree(SysDept dept) {
         return selectDeptList(dept);
     }
@@ -88,6 +89,7 @@ public class SysDeptServiceImpl extends ServiceImplX<SysDeptMapper, SysDept> imp
     }
 
     @Override
+    @DataScope(type = "sys_user", menuId = 6301L)
     public Map<String, Object> getDeptStats(Long deptId) {
         Map<String, Object> stats = new HashMap<>();
 
@@ -121,7 +123,7 @@ public class SysDeptServiceImpl extends ServiceImplX<SysDeptMapper, SysDept> imp
             // 统计指定部门
             SysDept dept = getById(deptId);
             if (dept == null) {
-                throw new BusinessException("部门不存在");
+                throw new BusinessException(404, "部门不存在");
             }
 
             stats.put("deptId", deptId);
@@ -138,6 +140,7 @@ public class SysDeptServiceImpl extends ServiceImplX<SysDeptMapper, SysDept> imp
     }
 
     @Override
+    @DataScope(type = "sys_user", menuId = 6301L)
     public int getDeptUserCount(Long deptId) {
         if (deptId == null) {
             return 0;
@@ -148,6 +151,7 @@ public class SysDeptServiceImpl extends ServiceImplX<SysDeptMapper, SysDept> imp
     }
 
     @Override
+    @DataScope(type = "sys_user", menuId = 6301L)
     public int getDeptWithChildrenUserCount(Long deptId) {
         if (deptId == null) {
             return 0;
@@ -266,14 +270,14 @@ public class SysDeptServiceImpl extends ServiceImplX<SysDeptMapper, SysDept> imp
     }
 
     @Override
-    @CacheEvict(value = "deptList", key = "'tree'")
+    @CacheEvict(value = "deptList", allEntries = true)
     public void updateStatus(Long deptId, Integer status) {
         if (deptId == null || status == null) {
             throw new BusinessException("参数错误");
         }
         SysDept dept = getById(deptId);
         if (dept == null) {
-            throw new BusinessException("部门不存在");
+            throw new BusinessException(404, "部门不存在");
         }
         dept.setStatus(status);
         updateById(dept);

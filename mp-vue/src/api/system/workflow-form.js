@@ -59,12 +59,3 @@ export function updateFormStatus(data) {
     data
   })
 }
-
-// 批量删除表单绑定
-export function batchDeleteFormBindings(data) {
-  return request({
-    url: '/system/workflow-form/batch-delete',
-    method: 'post',
-    data
-  })
-}

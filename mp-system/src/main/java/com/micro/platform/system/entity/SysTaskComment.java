@@ -44,17 +44,25 @@ public class SysTaskComment implements Serializable {
     /**
      * 用户名称
      */
+    @TableField("create_by_name")
     private String userName;
 
     /**
      * 评论内容
      */
+    @TableField("content")
     private String commentContent;
 
     /**
      * 点赞数
      */
+    @TableField(exist = false)
     private Integer likeCount;
+
+    /**
+     * 创建者 ID（表字段 create_by）
+     */
+    private Long createBy;
 
     /**
      * 创建时间

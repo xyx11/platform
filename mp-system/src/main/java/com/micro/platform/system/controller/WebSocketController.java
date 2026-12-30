@@ -1,11 +1,11 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.micro.platform.common.core.result.Result;
 import com.micro.platform.common.security.util.SecurityUtil;
 import com.micro.platform.system.service.WebSocketMessageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -27,7 +27,7 @@ public class WebSocketController {
 
     @PostMapping("/send")
     @Operation(summary = "发送消息给指定用户")
-    @PreAuthorize("@ss.hasPermission('system:ws:send')")
+    @SaCheckPermission("system:ws:send")
     public Result<Void> sendToUser(@RequestParam Long userId,
                                     @RequestParam String title,
                                     @RequestParam String content,
@@ -46,7 +46,7 @@ public class WebSocketController {
 
     @PostMapping("/send/system")
     @Operation(summary = "发送系统通知")
-    @PreAuthorize("@ss.hasPermission('system:ws:send')")
+    @SaCheckPermission("system:ws:send")
     public Result<Void> sendSystemNotification(@RequestParam Long userId,
                                                 @RequestParam String title,
                                                 @RequestParam String content) {
@@ -56,7 +56,7 @@ public class WebSocketController {
 
     @PostMapping("/send/todo")
     @Operation(summary = "发送待办提醒")
-    @PreAuthorize("@ss.hasPermission('system:ws:send')")
+    @SaCheckPermission("system:ws:send")
     public Result<Void> sendTodoReminder(@RequestParam Long userId,
                                           @RequestParam String title,
                                           @RequestParam String content) {
@@ -66,7 +66,7 @@ public class WebSocketController {
 
     @PostMapping("/send/alert")
     @Operation(summary = "发送预警提醒")
-    @PreAuthorize("@ss.hasPermission('system:ws:send')")
+    @SaCheckPermission("system:ws:send")
     public Result<Void> sendAlertNotification(@RequestParam Long userId,
                                                @RequestParam String title,
                                                @RequestParam String content) {
@@ -76,7 +76,7 @@ public class WebSocketController {
 
     @PostMapping("/broadcast")
     @Operation(summary = "广播消息")
-    @PreAuthorize("@ss.hasPermission('system:ws:broadcast')")
+    @SaCheckPermission("system:ws:broadcast")
     public Result<Void> broadcast(@RequestParam String title,
                                    @RequestParam String content) {
         messageService.broadcastSystemNotification(title, content);

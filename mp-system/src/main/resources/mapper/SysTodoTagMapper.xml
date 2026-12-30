@@ -5,7 +5,7 @@
     <!-- 获取用户的标签列表 -->
     <select id="selectByUserId" resultType="com.micro.platform.system.entity.SysTodoTag">
         SELECT * FROM sys_todo_tag
-        WHERE user_id = #{userId} OR user_id IS NULL
+        WHERE (user_id = #{userId} OR user_id IS NULL)
         AND deleted = 0
         ORDER BY sort ASC, create_time DESC
     </select>

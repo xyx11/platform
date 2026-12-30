@@ -6,7 +6,13 @@ import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 
 // https://vitejs.dev/config/
+// 认证已合并到 mp-system（8082）。容器内联调时用 VITE_PROXY_TARGET 指向 system 服务。
+const apiTarget = process.env.VITE_PROXY_TARGET || 'http://localhost:8082'
+
 export default defineConfig({
+  define: {
+    global: 'globalThis'
+  },
   plugins: [
     vue(),
     AutoImport({
@@ -29,23 +35,34 @@ export default defineConfig({
     host: true,
     open: false,
     proxy: {
+      // 头像静态文件（后端只读映射 /uploads/avatar/**）
+      '/uploads/avatar': {
+        target: apiTarget,
+        changeOrigin: true
+      },
       // 系统管理服务 (必须在 /api 之前，因为匹配更具体的路径)
       '/api/system': {
-        target: 'http://localhost:8082',
+        target: apiTarget,
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, '')
       },
       // 认证服务
       '/api/auth': {
-        target: 'http://localhost:8081',
+        target: apiTarget,
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, '')
       },
       // 其他 API 默认路由到认证服务
       '/api': {
-        target: 'http://localhost:8082',
+        target: apiTarget,
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, '')
+      },
+      // WebSocket / SockJS 连接（后端 STOMP 端点为 /ws）
+      '/ws': {
+        target: apiTarget,
+        changeOrigin: true,
+        ws: true
       }
     },
     hmr: {
@@ -53,34 +70,23 @@ export default defineConfig({
     }
   },
   build: {
-    rollupOptions: { 
-      external: ['bpmn-js/lib/Modeler', 'bpmn-js/dist/assets/diagram-js.css', 'bpmn-js/dist/assets/bpmn-font/css/bpmn.css', 'bpmn-js/dist/assets/bpmn-font/css/bpmn-codes.css'],
+    rollupOptions: {
       output: {
         manualChunks: {
           'vendor-vue': ['vue', 'vue-router', 'pinia'],
-          'vendor-element': ['element-plus'],
-          'vendor-echarts': ['echarts'],
           'vendor-utils': ['axios', 'dayjs', 'lodash-es']
-        }
-      }
-    },
-    chunkSizeWarningLimit: 1500,
-    minify: 'terser',
-    terserOptions: {
-      compress: {
-        drop_console: true,
-        drop_debugger: true,
-        pure_funcs: ['console.log', 'console.info']
-      }
-    },
-    rollupOptions: {
-      output: {
+        },
         entryFileNames: 'assets/[name].[hash].js',
         chunkFileNames: 'assets/[name].[hash].js',
         assetFileNames: 'assets/[name].[hash].[ext]'
       }
     },
-    target: 'es2015',
+    chunkSizeWarningLimit: 1500,
+    esbuild: {
+      pure: ['console.log', 'console.info', 'console.debug'],
+      drop: ['debugger']
+    },
+    target: 'es2020',
     cssCodeSplit: true,
     assetsInlineLimit: 4096
   },

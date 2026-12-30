@@ -1,3 +1,6 @@
+-- DEPRECATED: v1 使用 mp-system/src/main/resources/db/migration 下的 Flyway 迁移。
+-- 本文件仅保留作历史参考，不再作为安装入口。
+
 -- 创建系统用户表
 CREATE TABLE IF NOT EXISTS `sys_user` (
   `user_id` bigint NOT NULL COMMENT '用户 ID',
@@ -179,7 +182,7 @@ CREATE TABLE IF NOT EXISTS `sys_operation_log` (
 
 -- 插入默认管理员用户 (密码：admin123 使用 BCrypt 加密)
 INSERT INTO `sys_user` (`user_id`, `username`, `password`, `nickname`, `status`, `create_time`)
-VALUES (1, 'admin', '$2a$10$7JBWZbZfQ7K7ZqJ8X9X9X9X9X9X9X9X9X9X9X9X9X9X9X9X9X9X9X', '管理员', 1, NOW())
+VALUES (1, 'admin', '$2a$10$gnf4bfZ7GyEVxDfgO6de/.2nO7OK98oCazeOLiQX.3lXD4Px0gMhS', '管理员', 1, NOW())
 ON DUPLICATE KEY UPDATE `username`=`username`;
 
 -- 插入默认角色

@@ -18,6 +18,16 @@ public interface SysUserService extends IServiceX<SysUser> {
     Page<SysUser> selectUserPage(SysUser user, Integer pageNum, Integer pageSize);
 
     /**
+     * 按当前用户数据权限范围获取用户
+     */
+    SysUser getVisibleUser(Long userId);
+
+    /**
+     * 按当前用户数据权限范围获取用户详情（包含部门等信息）
+     */
+    Map<String, Object> getVisibleUserDetail(Long userId);
+
+    /**
      * 保存用户（包含角色关联）
      */
     void saveUser(SysUser user);
@@ -101,4 +111,9 @@ public interface SysUserService extends IServiceX<SysUser> {
      * 修改用户状态
      */
     void updateStatus(Long userId, Integer status);
+
+    /**
+     * 撤销该用户全部登录态及刷新令牌
+     */
+    void revokeUserSessions(Long userId);
 }

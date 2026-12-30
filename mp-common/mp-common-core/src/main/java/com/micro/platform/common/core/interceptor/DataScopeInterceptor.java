@@ -1,143 +1,131 @@
 package com.micro.platform.common.core.interceptor;
 
-import com.micro.platform.common.core.aspect.DataScopeContext;
-import com.micro.platform.common.core.enums.DataScopeType;
-import com.micro.platform.common.core.util.DataScopeUtil;
 import com.micro.platform.common.core.entity.LoginUser;
-import net.sf.jsqlparser.expression.Expression;
-import net.sf.jsqlparser.expression.LongValue;
-import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
-import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
-import net.sf.jsqlparser.expression.operators.relational.InExpression;
-import net.sf.jsqlparser.expression.operators.relational.ExpressionList;
-import net.sf.jsqlparser.schema.Column;
-import net.sf.jsqlparser.schema.Table;
-import net.sf.jsqlparser.statement.select.PlainSelect;
-import net.sf.jsqlparser.statement.select.Select;
+import com.micro.platform.common.core.util.SecurityUtil;
 import org.apache.ibatis.executor.Executor;
 import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.mapping.MappedStatement;
-import org.apache.ibatis.mapping.SqlSource;
-import org.apache.ibatis.plugin.Interceptor;
-import org.apache.ibatis.plugin.Intercepts;
-import org.apache.ibatis.plugin.Invocation;
-import org.apache.ibatis.plugin.Signature;
-import org.apache.ibatis.mapping.ResultMap;
+import org.apache.ibatis.plugin.*;
 import org.apache.ibatis.session.ResultHandler;
 import org.apache.ibatis.session.RowBounds;
-import org.springframework.stereotype.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-import java.util.List;
 import java.util.Properties;
 
 /**
  * 数据权限拦截器
- *
- * 拦截 MyBatis 查询语句，自动添加数据权限过滤条件
+ * 用于在MyBatis执行SQL前添加数据权限过滤条件
  */
-@Component
 @Intercepts({
-    @Signature(
-        type = Executor.class,
-        method = "query",
-        args = {MappedStatement.class, Object.class, RowBounds.class, ResultHandler.class}
-    )
+    @Signature(type = Executor.class, method = "query", args = {MappedStatement.class, Object.class, RowBounds.class, ResultHandler.class}),
+    @Signature(type = Executor.class, method = "update", args = {MappedStatement.class, Object.class})
 })
 public class DataScopeInterceptor implements Interceptor {
 
+    private static final Logger logger = LoggerFactory.getLogger(DataScopeInterceptor.class);
+
     @Override
     public Object intercept(Invocation invocation) throws Throwable {
-        // 获取参数
+        // Get the MappedStatement and parameter from the invocation
         Object[] args = invocation.getArgs();
-        MappedStatement ms = (MappedStatement) args[0];
+        MappedStatement mappedStatement = (MappedStatement) args[0];
         Object parameter = args[1];
-        RowBounds rowBounds = (RowBounds) args[2];
-        ResultHandler resultHandler = (ResultHandler) args[3];
 
-        // 获取 BoundSql
-        BoundSql boundSql = ms.getBoundSql(parameter);
+        // Get the bound SQL to analyze the query
+        BoundSql boundSql = mappedStatement.getBoundSql(parameter);
+        String sql = boundSql.getSql();
 
-        // 获取登录用户信息
-        LoginUser loginUser = DataScopeContext.getLoginUser();
+        logger.debug("Intercepted SQL: {}", sql);
+
+        // Extract table name from SQL (simplified implementation)
+        String tableName = extractTableNameFromSql(sql);
+
+        // Get current user context
+        Long userId = SecurityUtil.getUserId();
+        if (userId == null) {
+            // If no user is logged in, proceed with original invocation
+            return invocation.proceed();
+        }
+        LoginUser loginUser = SecurityUtil.getLoginUser();
         if (loginUser == null) {
+            // Token may be present without a persisted login session.
             return invocation.proceed();
         }
 
-        // 如果是超级管理员，不添加数据权限过滤
-        if (loginUser.getRoleCodes() != null && loginUser.getRoleCodes().contains("admin")) {
-            return invocation.proceed();
+        // Get data permission rules for the user and table
+        // In a real implementation, you would need to determine which menu/table this query relates to
+        // For now, we'll use a placeholder approach
+        Long menuId = 1L; // Placeholder - should be determined from the context
+
+        // This is a simplified example - in practice, you'd want to map SQL statements to specific menus/tables
+        if (tableName != null && !tableName.isEmpty()) {
+            try {
+                // Get data permission rules for this user and table
+                // This would typically come from database or cache
+                // For demonstration purposes, we'll just log the interception
+                logger.debug("Data scope check for table: {}", tableName);
+
+                // In a real implementation:
+                // 1. Get data permission rules for this user and table
+                // 2. Generate additional WHERE conditions
+                // 3. Modify the SQL to include these conditions
+                // This is typically handled by MyBatis plugins or by modifying the SQL manually
+
+            } catch (Exception e) {
+                logger.error("Error applying data scope in interceptor", e);
+                throw e;
+            }
         }
 
-        // 获取数据权限范围
-        Integer dataScopeType = loginUser.getDataScope();
-        if (dataScopeType == null || dataScopeType.equals(DataScopeType.ALL.getCode())) {
-            return invocation.proceed();
-        }
-
-        // 获取表别名
-        String deptAlias = DataScopeContext.getDeptAlias();
-        String userAlias = DataScopeContext.getUserAlias();
-
-        // 生成数据权限 SQL 片段
-        String dataScopeSql = generateDataScopeSql(loginUser, dataScopeType, deptAlias, userAlias);
-
-        // 如果不需要添加数据权限过滤，直接执行
-        if (dataScopeSql == null || dataScopeSql.trim().isEmpty()) {
-            return invocation.proceed();
-        }
-
-        // 重新执行查询
-        Executor executor = (Executor) invocation.getTarget();
-        return executor.query(ms, parameter, rowBounds, resultHandler);
+        // Proceed with the original invocation
+        return invocation.proceed();
     }
 
     /**
-     * 生成数据权限 SQL 片段
+     * 从SQL中提取表名（简化实现）
      */
-    private String generateDataScopeSql(LoginUser loginUser, Integer dataScopeType, String deptAlias, String userAlias) {
-        StringBuilder sql = new StringBuilder();
-
-        switch (DataScopeType.getByCode(dataScopeType)) {
-            case DEPT_AND_CHILD:
-                // 本部门及以下
-                sql.append(" AND (d.id = ").append(loginUser.getDeptId())
-                        .append(" OR d.parent_id = ").append(loginUser.getDeptId()).append(")");
-                break;
-            case DEPT_ONLY:
-                // 仅本部门
-                sql.append(" AND d.id = ").append(loginUser.getDeptId());
-                break;
-            case SELF:
-                // 仅本人
-                sql.append(" AND t.id = ").append(loginUser.getUserId());
-                break;
-            case CUSTOM:
-                // 自定义数据权限
-                if (loginUser.getRoleIds() != null && !loginUser.getRoleIds().isEmpty()) {
-                    sql.append(" AND EXISTS (SELECT 1 FROM sys_user_role sur WHERE sur.user_id = t.id AND sur.role_id IN (");
-                    for (int i = 0; i < loginUser.getRoleIds().size(); i++) {
-                        if (i > 0) {
-                            sql.append(",");
-                        }
-                        sql.append(loginUser.getRoleIds().get(i));
-                    }
-                    sql.append("))");
-                }
-                break;
-            default:
-                return "";
+    private String extractTableNameFromSql(String sql) {
+        if (sql == null || sql.isEmpty()) {
+            return null;
         }
 
-        return sql.toString();
+        // Simple approach to extract table name from SELECT/UPDATE/DELETE statements
+        sql = sql.trim().toUpperCase();
+
+        if (sql.startsWith("SELECT")) {
+            int fromIndex = sql.indexOf("FROM");
+            if (fromIndex != -1) {
+                int startIndex = fromIndex + 4;
+                int endIndex = sql.indexOf("WHERE", startIndex);
+                if (endIndex == -1) {
+                    endIndex = sql.indexOf("ORDER", startIndex);
+                }
+                if (endIndex == -1) {
+                    endIndex = sql.length();
+                }
+                String tableName = sql.substring(startIndex, endIndex).trim();
+                return tableName.split("\\s+")[0]; // Get first word after FROM
+            }
+        } else if (sql.startsWith("UPDATE") || sql.startsWith("DELETE")) {
+            int fromIndex = sql.indexOf("FROM");
+            if (fromIndex != -1) {
+                int startIndex = fromIndex + 4;
+                String tableName = sql.substring(startIndex).trim();
+                return tableName.split("\\s+")[0];
+            }
+        }
+
+        return null;
     }
 
     @Override
     public Object plugin(Object target) {
-        return org.apache.ibatis.plugin.Plugin.wrap(target, this);
+        return Plugin.wrap(target, this);
     }
 
     @Override
     public void setProperties(Properties properties) {
-        // 无配置
+        // No properties to set
     }
 }

@@ -20,9 +20,9 @@
 
     <!-- 批量插入关联关系 -->
     <insert id="batchInsert">
-        INSERT INTO sys_todo_tag_relation (todo_id, tag_id, create_time) VALUES
+        INSERT INTO sys_todo_tag_relation (relation_id, todo_id, tag_id, create_time) VALUES
         <foreach collection="relations" item="relation" separator=",">
-            (#{relation.todoId}, #{relation.tagId}, NOW())
+            (#{relation.relationId}, #{relation.todoId}, #{relation.tagId}, NOW())
         </foreach>
     </insert>
 

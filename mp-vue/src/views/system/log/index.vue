@@ -241,7 +241,7 @@ const handleExport = () => {
     pageNum: 1,
     pageSize: 1000
   }
-  request.get('/system/log/export', { params, responseType: 'blob' }).then(res => {
+  request.get('/system/log/export', { params }, { responseType: 'blob' }).then(res => {
     downloadExcel(res, '操作日志_' + new Date().getTime() + '.xlsx')
     ElMessage.success('导出成功')
   })

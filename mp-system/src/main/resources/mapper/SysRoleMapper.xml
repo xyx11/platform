@@ -33,8 +33,9 @@
     <!-- 统计角色下的用户数量 -->
     <select id="countUsersByRoleId" resultType="java.lang.Integer">
         SELECT COUNT(*)
-        FROM sys_user_role ur
-        WHERE ur.role_id = #{roleId}
+        FROM sys_user u
+        WHERE u.deleted = 0
+          AND u.user_id IN (SELECT user_id FROM sys_user_role WHERE role_id = #{roleId})
     </select>
 
 </mapper>

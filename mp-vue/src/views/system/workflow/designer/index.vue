@@ -654,7 +654,7 @@
                 placeholder="com.example.MyServiceTask" 
                 clearable>
                 <template #prefix>
-                  <el-icon><Class /></el-icon>
+                  <el-icon><Files /></el-icon>
                 </template>
               </el-input>
               <div class="form-tip">
@@ -801,7 +801,7 @@
                 show-word-limit
                 clearable>
                 <template #prefix>
-                  <el-icon><Operator /></el-icon>
+                  <el-icon><Operation /></el-icon>
                 </template>
               </el-input>
               <div class="form-tip">
@@ -2130,14 +2130,16 @@ const loadStartForm = async () => {
   if (!launchData.value.processDefinitionId) return
   
   try {
-    // 使用路径变量而不是查询参数
-    const { data } = await request.get(`/system/workflow/form/start/${launchData.value.processDefinitionId}`)
+    // /form/start 需要流程 key，而不是 processDefinitionId（key:version:id）。
+    const selected = deployedDefinitions.value.find(def => def.id === launchData.value.processDefinitionId)
+    const processKey = selected?.key || launchData.value.processDefinitionId.split(':')[0]
+    const response = await request.get(`/system/workflow/form/start/${encodeURIComponent(processKey)}`)
     
     // 解析后端返回的表单 schema
     // 后端返回格式：{ formKey, formName, formContent }
     // formContent 是 JSON 字符串格式的表单 schema
-    if (data && data.code === 200 && data.data) {
-      const formContent = data.data.formContent
+    if (response && response.code === 200 && response.data) {
+      const formContent = response.data.formContent
       if (formContent) {
         try {
           // 解析表单 schema
@@ -2169,13 +2171,14 @@ const submitLaunch = async () => {
   
   launching.value = true
   try {
-    const { data } = await request.post('/system/workflow/launch', {
-      processDefinitionId: launchData.value.processDefinitionId,
-      businessKey: launchData.value.businessKey,
-      formValues: launchData.value.formValues
+    const response = await request.post('/system/workflow/instance/start', launchData.value.formValues || {}, {
+      params: {
+        processDefinitionId: launchData.value.processDefinitionId,
+        businessKey: launchData.value.businessKey
+      }
     })
     
-    if (data && data.code === 200) {
+    if (response && response.code === 200) {
       ElMessage.success('流程发起成功')
       launchVisible.value = false
       launchData.value = {
@@ -2184,7 +2187,7 @@ const submitLaunch = async () => {
         formValues: {}
       }
     } else {
-      ElMessage.error(data?.message || '流程发起失败')
+      ElMessage.error(response?.message || '流程发起失败')
     }
   } catch (error) {
     logger.error('流程发起失败:', error)

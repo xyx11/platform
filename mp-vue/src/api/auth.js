@@ -42,3 +42,29 @@ export function resetPassword(data) {
     data
   })
 }
+// OIDC 登录配置
+export function getOidcConfig() {
+  return request({
+    url: '/auth/oidc/config',
+    method: 'get',
+    cache: false
+  })
+}
+
+// 获取 OIDC 授权地址
+export function getOidcAuthorizeUrl() {
+  return request({
+    url: '/auth/oidc/authorize',
+    method: 'get',
+    cache: false
+  })
+}
+
+// 用一次性 code 换取令牌
+export function exchangeOidcCode(code) {
+  return request({
+    url: '/auth/oidc/exchange',
+    method: 'post',
+    data: { code }
+  })
+}

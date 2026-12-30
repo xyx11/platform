@@ -45,7 +45,7 @@
       <template #header>
         <div class="header-top">
           <div class="header-actions">
-            <el-button type="primary" icon="Plus" @click="handleAdd()">新增部门</el-button>
+            <el-button v-permission="'system:dept:add'" type="primary" icon="Plus" @click="handleAdd()">新增部门</el-button>
             <el-button icon="Refresh" circle @click="refresh" :loading="refreshing" title="刷新 (Ctrl+R)" />
             <el-divider direction="vertical" />
             <el-dropdown trigger="click" @command="handleExpandCommand">
@@ -240,9 +240,9 @@
         />
         <el-table-column label="操作" width="200" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" icon="Edit" @click.stop="handleUpdate(row)">修改</el-button>
-            <el-button link type="primary" icon="Plus" @click.stop="handleAdd(row)">新增</el-button>
-            <el-button 
+            <el-button v-permission="'system:dept:edit'" link type="primary" icon="Edit" @click.stop="handleUpdate(row)">修改</el-button>
+            <el-button v-permission="'system:dept:add'" link type="primary" icon="Plus" @click.stop="handleAdd(row)">新增</el-button>
+            <el-button v-permission="'system:dept:remove'"
               link 
               type="danger" 
               icon="Delete" 
@@ -991,8 +991,7 @@ const handleExport = () => {
     deptName: queryParams.deptName,
     status: queryParams.status
   }
-  request.get('/system/dept/export', { 
-    params, 
+  request.get('/system/dept/export', { params }, { 
     responseType: 'blob',
     timeout: 30000
   }).then(res => {

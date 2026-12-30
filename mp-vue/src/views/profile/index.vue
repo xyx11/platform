@@ -126,6 +126,38 @@
             </el-form-item>
           </el-form>
         </el-card>
+
+        <el-card class="password-card">
+          <template #header>
+            <span>安全设置（MFA）</span>
+          </template>
+          <div class="mfa-status">
+            状态：
+            <el-tag :type="mfaStatus.enabled ? 'success' : 'info'">
+              {{ mfaStatus.enabled ? '已启用' : '未启用' }}
+            </el-tag>
+          </div>
+          <template v-if="!mfaStatus.enabled">
+            <el-button v-if="!mfaSetup.secret" type="primary" @click="startMfaSetup">启用 MFA</el-button>
+            <div v-else class="mfa-setup">
+              <p>请用身份验证器添加以下密钥（或手动输入）：</p>
+              <el-input :model-value="mfaSetup.secret" readonly />
+              <p class="mfa-uri">{{ mfaSetup.otpauthUri }}</p>
+              <el-input v-model="mfaCode" maxlength="6" placeholder="输入 6 位验证码" />
+              <el-button type="primary" @click="enableMfa">确认启用</el-button>
+            </div>
+          </template>
+          <template v-else>
+            <el-input v-model="mfaCode" maxlength="16" placeholder="输入验证码或恢复码" />
+            <el-button type="danger" plain @click="disableMfa">关闭 MFA</el-button>
+            <el-button plain @click="regenerateRecoveryCodes">重新生成恢复码</el-button>
+            <div v-if="recoveryCodes.length" class="recovery-codes">
+              <p>恢复码只显示一次，请离线保存：</p>
+              <code v-for="code in recoveryCodes" :key="code">{{ code }}</code>
+              <el-button size="small" @click="recoveryCodes = []">我已保存</el-button>
+            </div>
+          </template>
+        </el-card>
       </el-col>
     </el-row>
   </div>
@@ -168,6 +200,11 @@ const passwordForm = reactive({
   confirmPassword: ''
 })
 
+const mfaStatus = ref({ enabled: false, configured: false })
+const mfaSetup = ref({ secret: '', otpauthUri: '' })
+const mfaCode = ref('')
+const recoveryCodes = ref([])
+
 // 验证码倒计时
 const phoneCountdown = ref(0)
 const emailCountdown = ref(0)
@@ -188,7 +225,7 @@ const passwordRules = {
   oldPassword: [{ required: true, message: '请输入旧密码', trigger: 'blur' }],
   newPassword: [
     { required: true, message: '请输入新密码', trigger: 'blur' },
-    { min: 6, message: '密码长度不能少于 6 位', trigger: 'blur' }
+    { min: 8, message: '密码长度不能少于 8 位，且需包含大写/小写/数字', trigger: 'blur' }
   ],
   confirmPassword: [
     { required: true, message: '请确认新密码', trigger: 'blur' },
@@ -401,8 +438,48 @@ const changePassword = () => {
   })
 }
 
+const loadMfaStatus = () => {
+  request.get('/auth/mfa/status', {}, { cache: false }).then(res => {
+    mfaStatus.value = res.data || { enabled: false, configured: false }
+  }).catch(() => {})
+}
+
+const startMfaSetup = () => {
+  request.post('/auth/mfa/setup').then(res => {
+    mfaSetup.value = res.data
+    mfaCode.value = ''
+  })
+}
+
+const enableMfa = () => {
+  request.post('/auth/mfa/enable', { code: mfaCode.value }).then(res => {
+    ElMessage.success('MFA 已启用')
+    mfaSetup.value = { secret: '', otpauthUri: '' }
+    mfaCode.value = ''
+    recoveryCodes.value = res.data?.recoveryCodes || []
+    loadMfaStatus()
+  })
+}
+
+const regenerateRecoveryCodes = () => {
+  request.post('/auth/mfa/recovery-codes', { code: mfaCode.value }).then(res => {
+    ElMessage.success('恢复码已重新生成，旧恢复码已失效')
+    recoveryCodes.value = res.data?.recoveryCodes || []
+    mfaCode.value = ''
+  })
+}
+
+const disableMfa = () => {
+  request.post('/auth/mfa/disable', { code: mfaCode.value }).then(() => {
+    ElMessage.success('MFA 已关闭')
+    mfaCode.value = ''
+    loadMfaStatus()
+  })
+}
+
 onMounted(() => {
   getUserInfo()
+  loadMfaStatus()
 })
 </script>
 
@@ -437,6 +514,49 @@ onMounted(() => {
 
     &:hover .avatar-overlay {
       opacity: 1;
+    }
+  }
+
+  .mfa-status {
+    margin-bottom: 12px;
+  }
+
+  .mfa-setup {
+    margin-top: 12px;
+
+    p {
+      color: #606266;
+      font-size: 13px;
+      margin: 8px 0;
+    }
+
+    .el-button {
+      margin-top: 10px;
+    }
+  }
+
+  .mfa-uri {
+    word-break: break-all;
+    color: #909399 !important;
+  }
+
+  .recovery-codes {
+    margin-top: 12px;
+    padding: 12px;
+    background: #f5f7fa;
+    border-radius: 4px;
+
+    p {
+      margin: 0 0 8px;
+      color: #606266;
+      font-size: 13px;
+    }
+
+    code {
+      display: inline-block;
+      margin: 3px 8px 3px 0;
+      color: #303133;
+      font-weight: 600;
     }
   }
 

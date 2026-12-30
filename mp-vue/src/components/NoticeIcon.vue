@@ -76,15 +76,19 @@ const handleClick = () => {
 }
 
 const handleNoticeClick = (item) => {
-  item.isRead = true
-  updateUnreadCount()
+  if (!item.isRead) {
+    request.post(`/system/message/mark-read/${item.id}`).catch(() => {})
+    item.isRead = true
+    updateUnreadCount()
+  }
 }
 
 const markAllAsRead = () => {
-  notifications.value.forEach(item => {
-    item.isRead = true
-  })
-  updateUnreadCount()
+  const unreadIds = notifications.value.filter(item => !item.isRead).map(item => item.id)
+  if (unreadIds.length === 0) return
+  request.post('/system/message/batch-mark-read', unreadIds).catch(() => {})
+  notifications.value.forEach(item => { item.isRead = true })
+  unreadCount.value = 0
 }
 
 const clearAll = () => {
@@ -97,60 +101,37 @@ const updateUnreadCount = () => {
 }
 
 const goToNoticePage = () => {
-  router.push('/system/notice')
+  router.push('/system/message')
   visible.value = false
 }
 
-// 加载通知数据
+// 加载消息中心数据（持久化站内信，后端的 /system/message）
 const loadNotifications = () => {
   if (loading.value) return
   loading.value = true
-  request.get('/system/notice/list', {
-    params: { pageNum: 1, pageSize: 10 }
-  }).then(res => {
-    const list = res.data.rows || res.data || []
+  request.get('/system/message/my-messages', { pageNum: 1, pageSize: 10 }).then(res => {
+    const list = res.data?.records || []
     notifications.value = list.map(item => ({
-      id: item.noticeId || item.id,
-      title: item.noticeTitle || item.title,
-      desc: item.noticeContent || item.content || item.desc,
-      time: formatTime(item.createTime || item.time),
-      type: item.noticeType || item.type || 'info',
+      id: item.id,
+      title: item.title,
+      desc: item.content,
+      time: formatTime(item.createTime),
+      type: item.level === 3 ? 'urgent' : item.level === 2 ? 'warning' : 'info',
       isRead: item.isRead === 1 || item.isRead === true,
       avatar: ''
     }))
     updateUnreadCount()
   }).catch(() => {
-    // 如果 API 失败，使用模拟数据
-    notifications.value = [
-      {
-        title: '系统升级通知',
-        desc: '系统将于本周末进行升级维护，请提前保存工作内容',
-        time: '10 分钟前',
-        type: 'warning',
-        isRead: false,
-        avatar: ''
-      },
-      {
-        title: '新的待办事项',
-        desc: '您有一个新的待办事项需要处理',
-        time: '1 小时前',
-        type: 'info',
-        isRead: false,
-        avatar: ''
-      },
-      {
-        title: '服务器告警',
-        desc: '服务器 CPU 使用率超过 80%，请检查系统状态',
-        time: '2 小时前',
-        type: 'urgent',
-        isRead: false,
-        avatar: ''
-      }
-    ]
-    updateUnreadCount()
+    notifications.value = []
   }).finally(() => {
     loading.value = false
   })
+}
+
+const loadUnreadCount = () => {
+  request.get('/system/message/unread-count').then(res => {
+    unreadCount.value = Number(res.data || 0)
+  }).catch(() => {})
 }
 
 // 格式化时间
@@ -180,6 +161,7 @@ const handleClickOutside = (e) => {
 
 onMounted(() => {
   loadNotifications()
+  loadUnreadCount()
   document.addEventListener('click', handleClickOutside)
 })
 

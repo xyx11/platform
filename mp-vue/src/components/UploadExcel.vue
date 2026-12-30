@@ -78,7 +78,7 @@ const handleChange = (uploadFile) => {
 }
 
 const downloadTemplate = () => {
-  request.get(`/common/template/${props.type}`, {
+  request.get(`/common/template/${props.type}`, {}, {
     responseType: 'blob'
   }).then(response => {
     const url = window.URL.createObjectURL(new Blob([response]))

@@ -86,21 +86,11 @@ public class WorkflowTaskServiceImpl implements WorkflowTaskService {
             String endTime = (String) params.get("endTime");
 
             if (StringUtils.hasText(startTime)) {
-                try {
-                    LocalDateTime startDateTime = LocalDate.parse(startTime, DateTimeFormatter.ISO_LOCAL_DATE).atStartOfDay();
-                    query.taskCreatedAfter(Date.from(startDateTime.atZone(java.time.ZoneId.systemDefault()).toInstant()));
-                } catch (Exception e) {
-                    log.warn("开始时间格式错误：{}", startTime);
-                }
+                query.taskCreatedAfter(parseDateBound(startTime, false));
             }
 
             if (StringUtils.hasText(endTime)) {
-                try {
-                    LocalDateTime endDateTime = LocalDate.parse(endTime, DateTimeFormatter.ISO_LOCAL_DATE).atStartOfDay().plusDays(1);
-                    query.taskCreatedBefore(Date.from(endDateTime.atZone(java.time.ZoneId.systemDefault()).toInstant()));
-                } catch (Exception e) {
-                    log.warn("结束时间格式错误：{}", endTime);
-                }
+                query.taskCreatedBefore(parseDateBound(endTime, true));
             }
         }
 
@@ -142,6 +132,20 @@ public class WorkflowTaskServiceImpl implements WorkflowTaskService {
             }
         }
 
+        // 按完成时间范围筛选
+        if (params != null) {
+            String startTime = (String) params.get("startTime");
+            String endTime = (String) params.get("endTime");
+
+            if (StringUtils.hasText(startTime)) {
+                query.taskCompletedAfter(parseDateBound(startTime, false));
+            }
+
+            if (StringUtils.hasText(endTime)) {
+                query.taskCompletedBefore(parseDateBound(endTime, true));
+            }
+        }
+
         List<HistoricTaskInstance> tasks = query.listPage((pageNum - 1) * pageSize, pageSize);
 
         return tasks.stream().map(this::convertHistoricTaskToMap).collect(Collectors.toList());
@@ -153,7 +157,7 @@ public class WorkflowTaskServiceImpl implements WorkflowTaskService {
 
         Task task = taskService.createTaskQuery().taskId(taskId).singleResult();
         if (task == null) {
-            throw new BusinessException("任务不存在");
+            throw new BusinessException(404, "任务不存在");
         }
 
         Map<String, Object> result = convertTaskToMap(task);
@@ -172,12 +176,10 @@ public class WorkflowTaskServiceImpl implements WorkflowTaskService {
 
         Task task = taskService.createTaskQuery().taskId(taskId).singleResult();
         if (task == null) {
-            throw new BusinessException("任务不存在");
+            throw new BusinessException(404, "任务不存在");
         }
 
-        if (!userId.equals(task.getAssignee())) {
-            throw new BusinessException("无权处理该任务");
-        }
+        requireAssignee(task, userId);
 
         taskService.complete(taskId, variables);
     }
@@ -189,9 +191,10 @@ public class WorkflowTaskServiceImpl implements WorkflowTaskService {
 
         Task task = taskService.createTaskQuery().taskId(taskId).singleResult();
         if (task == null) {
-            throw new BusinessException("任务不存在");
+            throw new BusinessException(404, "任务不存在");
         }
 
+        requireAssignee(task, assignee);
         taskService.setOwner(taskId, assignee);
         taskService.setAssignee(taskId, delegateUser);
     }
@@ -203,9 +206,10 @@ public class WorkflowTaskServiceImpl implements WorkflowTaskService {
 
         Task task = taskService.createTaskQuery().taskId(taskId).singleResult();
         if (task == null) {
-            throw new BusinessException("任务不存在");
+            throw new BusinessException(404, "任务不存在");
         }
 
+        requireAssignee(task, currentAssignee);
         taskService.setAssignee(taskId, newAssignee);
     }
 
@@ -255,6 +259,23 @@ public class WorkflowTaskServiceImpl implements WorkflowTaskService {
         stats.put("statsByProcess", statsByProcess);
 
         return stats;
+    }
+
+    private void requireAssignee(Task task, String userId) {
+        if (userId == null || !userId.equals(task.getAssignee())) {
+            throw new BusinessException(403, "无权处理该任务");
+        }
+    }
+
+    /**
+     * 解析 yyyy-MM-dd 查询日期；结束日期按次日零点作为开区间上界。
+     */
+    private Date parseDateBound(String value, boolean endExclusive) {
+        LocalDateTime dateTime = LocalDate.parse(value, DateTimeFormatter.ISO_LOCAL_DATE).atStartOfDay();
+        if (endExclusive) {
+            dateTime = dateTime.plusDays(1);
+        }
+        return Date.from(dateTime.atZone(java.time.ZoneId.systemDefault()).toInstant());
     }
 
     private Map<String, Object> convertTaskToMap(Task task) {

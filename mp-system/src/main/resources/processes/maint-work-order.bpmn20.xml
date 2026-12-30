@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="http://micro.platform/workorder">
+  <process id="maintWorkOrder" name="设备维修工单" isExecutable="true">
+    <startEvent id="start"/>
+    <sequenceFlow id="flow1" sourceRef="start" targetRef="assignTask"/>
+
+    <userTask id="assignTask" name="派工" flowable:candidateGroups="maintenance_manager"/>
+    <sequenceFlow id="flow2" sourceRef="assignTask" targetRef="repairTask"/>
+
+    <userTask id="repairTask" name="维修" flowable:candidateGroups="technician"/>
+    <sequenceFlow id="flow3" sourceRef="repairTask" targetRef="acceptTask"/>
+
+    <userTask id="acceptTask" name="验收" flowable:candidateGroups="maintenance_manager"/>
+    <sequenceFlow id="flow4" sourceRef="acceptTask" targetRef="end"/>
+
+    <endEvent id="end"/>
+  </process>
+</definitions>

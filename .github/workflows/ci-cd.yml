@@ -1,0 +1,172 @@
+name: CI
+
+on:
+  push:
+    branches: [ "dev", "main" ]
+  pull_request:
+    branches: [ "dev", "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RELEASE: v0.15.0
+
+jobs:
+  backend:
+    name: Backend (JDK 17)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+      - name: Test and verify
+        run: mvn -B clean verify
+      - name: Upload jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jar
+          path: mp-system/target/mp-system-*.jar
+          if-no-files-found: error
+          retention-days: 3
+
+  frontend:
+    name: Frontend (Node 20)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mp-vue
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: mp-vue/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Upload frontend
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: mp-vue/dist
+          if-no-files-found: error
+          retention-days: 3
+
+  delivery:
+    name: Delivery package
+    needs: [ backend, frontend ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download backend
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-jar
+          path: mp-system/target
+      - name: Download frontend
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: mp-vue/dist
+      - name: Shell lint
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          while IFS= read -r -d '' script; do bash -n "$script"; done < <(find scripts -type f -name '*.sh' -print0)
+          shellcheck -x scripts/*.sh scripts/lib/*.sh
+      - name: Build package
+        run: |
+          bash scripts/package.sh --skip-build "$RELEASE"
+          bash scripts/verify-package.sh "dist/micro-platform-${RELEASE}.tar.gz"
+      - name: Compose config
+        run: docker compose config >/dev/null
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: delivery-package
+          path: |
+            dist/micro-platform-*.tar.gz
+            dist/*/SHA256SUMS
+          retention-days: 7
+
+  delivery-smoke:
+    name: Install/upgrade smoke
+    needs: delivery
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root123
+          MYSQL_DATABASE: micro_platform
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot123 --silent"
+          --health-interval=10s --health-timeout=5s --health-retries=20
+      redis:
+        image: redis:latest
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping" --health-interval=10s
+          --health-timeout=3s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - name: Install mysql client
+        run: sudo apt-get update && sudo apt-get install -y default-mysql-client
+      - name: Download package
+        uses: actions/download-artifact@v4
+        with:
+          name: delivery-package
+          path: .
+      - name: Run delivery smoke
+        env:
+          DB_PASSWORD: root123
+        run: |
+          bash scripts/smoke-delivery.sh \
+            --package "dist/micro-platform-${RELEASE}.tar.gz" \
+            --db-host 127.0.0.1 --db-port 3306 --db-user root --db-password root123 \
+            --redis-host 127.0.0.1 --redis-port 6379 --port 18087
+
+  image-smoke:
+    name: Image smoke (main)
+    if: github.ref == 'refs/heads/main'
+    needs: [ backend, delivery ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download backend
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-jar
+          path: mp-system/target
+      - name: Build image
+        run: |
+          docker build --build-arg BASE_IMAGE=eclipse-temurin:17-jre \
+            -f Dockerfile.system -t "micro-platform/system:${RELEASE}" .
+      - name: Run container smoke
+        run: bash scripts/smoke-container.sh --version "$RELEASE" --port 18088

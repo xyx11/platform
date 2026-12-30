@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   mysql:
     image: mysql:8.0
@@ -7,58 +5,70 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: root123
       MYSQL_DATABASE: micro_platform
-      MYSQL_USER: micro
-      MYSQL_PASSWORD: micro123
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
     ports:
-      - "3306:3306"
+      - "${MYSQL_PORT:-3306}:3306"
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./init-db.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -proot123 --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
     container_name: micro-platform-redis
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
 
-  nacos:
-    image: nacos/nacos-server:v2.3.2
-    container_name: micro-platform-nacos
-    environment:
-      MODE: standalone
-    ports:
-      - "8848:8848"
-      - "9848:9848"
-      - "9849:9849"
-    volumes:
-      - ./nacos/logs:/home/nacos/logs
-
-  micro-platform-system:
-    image: micro-platform-system:latest
+  # v1 模块化单体：认证 + 系统 + 工作流 + 表单都在这个进程里。
+  # 数据库由应用启动时的 Flyway 初始化，不需要 mysql-init 目录。
+  system:
+    build:
+      context: .
+      dockerfile: Dockerfile.system
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:-eclipse-temurin:17-jre}
     container_name: micro-platform-system
-    depends_on:
-      - mysql
-      - redis
-      - nacos
     ports:
-      - "8082:8082"
+      - "${SYSTEM_PORT:-8082}:8082"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/micro_platform?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
-      SPRING_DATASOURCE_USERNAME: micro
-      SPRING_DATASOURCE_PASSWORD: micro123
-      SPRING_REDIS_HOST: redis
-      SPRING_REDIS_PORT: 6379
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_PROFILES_ACTIVE: local
+      SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_URL: jdbc:mysql://mysql:3306/micro_platform?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_USERNAME: root
+      SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_PASSWORD: root123
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
 
-  micro-platform-gateway:
-    image: micro-platform-gateway:latest
-    container_name: micro-platform-gateway
-    depends_on:
-      - nacos
+  # 仅用于本地联调；生产镜像应改为 npm run build + nginx。
+  vue:
+    build:
+      context: ./mp-vue
+      dockerfile: Dockerfile.vue
+    container_name: micro-platform-vue
     ports:
-      - "8080:8080"
+      - "5173:5173"
     environment:
-      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      VITE_PROXY_TARGET: http://system:8082
+    depends_on:
+      - system
+    restart: unless-stopped
 
 volumes:
   mysql_data:

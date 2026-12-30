@@ -17,6 +17,11 @@ public interface SysTodoTagService extends IServiceX<SysTodoTag> {
     List<SysTodoTag> getUserTags(Long userId);
 
     /**
+     * 获取当前用户有权查看的标签详情
+     */
+    SysTodoTag getAccessibleTag(Long tagId);
+
+    /**
      * 创建标签
      */
     SysTodoTag createTag(SysTodoTag tag);

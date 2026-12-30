@@ -1,11 +1,11 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.micro.platform.common.core.result.Result;
 import com.micro.platform.common.security.util.SecurityUtil;
 import com.micro.platform.system.service.WorkflowStatsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -43,7 +43,7 @@ public class WorkflowStatsController {
 
     @Operation(summary = "获取流程定义统计")
     @GetMapping("/process-definition")
-    @PreAuthorize("@ss.hasPermission('system:workflow:query')")
+    @SaCheckPermission("system:workflow:query")
     public Result<List<Map<String, Object>>> getProcessDefinitionStats() {
         String userId = SecurityUtil.getUserId().toString();
         return Result.success(workflowStatsService.getProcessDefinitionStats(userId));
@@ -51,7 +51,7 @@ public class WorkflowStatsController {
 
     @Operation(summary = "获取任务耗时统计")
     @GetMapping("/duration")
-    @PreAuthorize("@ss.hasPermission('system:workflow:query')")
+    @SaCheckPermission("system:workflow:query")
     public Result<List<Map<String, Object>>> getDurationStats(@RequestParam String processInstanceId) {
         return Result.success(workflowStatsService.getTaskDurationStats(processInstanceId));
     }
@@ -67,7 +67,7 @@ public class WorkflowStatsController {
 
     @Operation(summary = "获取部门任务统计")
     @GetMapping("/dept")
-    @PreAuthorize("@ss.hasPermission('system:workflow:query')")
+    @SaCheckPermission("system:workflow:query")
     public Result<List<Map<String, Object>>> getDeptStats(
             @RequestParam(required = false) String deptId,
             @RequestParam(required = false) String startDate,

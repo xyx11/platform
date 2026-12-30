@@ -19,7 +19,7 @@ import java.util.List;
  * 待办事项提醒定时任务
  */
 @Component
-@ConditionalOnProperty(prefix = "spring.mail", name = "host", matchIfMissing = false)
+@ConditionalOnProperty(name = "notification.todo-reminder.enabled", havingValue = "true")
 public class TodoReminderJob {
 
     private static final Logger log = LoggerFactory.getLogger(TodoReminderJob.class);

@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
+import { hasPermission } from '@/utils/permission'
 
 const routes = [
   {
@@ -12,6 +13,12 @@ const routes = [
     name: 'ResetPassword',
     component: () => import('@/views/ResetPassword.vue'),
     meta: { title: '忘记密码' }
+  },
+  {
+    path: '/oidc-callback',
+    name: 'OidcCallback',
+    component: () => import('@/views/OidcCallback.vue'),
+    meta: { title: '企业登录' }
   },
   {
     path: '/',
@@ -40,73 +47,103 @@ const routes = [
         path: 'user',
         name: 'SysUser',
         component: () => import('@/views/system/user/index.vue'),
-        meta: { title: '用户管理', icon: 'User' }
+        meta: { title: '用户管理', icon: 'User', permission: 'system:user:query' }
       },
       {
         path: 'role',
         name: 'SysRole',
         component: () => import('@/views/system/role/index.vue'),
-        meta: { title: '角色管理', icon: 'Avatar' }
+        meta: { title: '角色管理', icon: 'Avatar', permission: 'system:role:query' }
       },
       {
         path: 'menu',
         name: 'SysMenu',
         component: () => import('@/views/system/menu/index.vue'),
-        meta: { title: '菜单管理', icon: 'Menu' }
+        meta: { title: '菜单管理', icon: 'Menu', permission: 'system:menu:query' }
       },
       {
         path: 'dept',
         name: 'SysDept',
         component: () => import('@/views/system/dept/index.vue'),
-        meta: { title: '部门管理', icon: 'OfficeBuilding' }
+        meta: { title: '部门管理', icon: 'OfficeBuilding', permission: 'system:dept:query' }
       },
       {
         path: 'dict',
         name: 'SysDict',
         component: () => import('@/views/system/dict/index.vue'),
-        meta: { title: '字典管理', icon: 'Collection' }
+        meta: { title: '字典管理', icon: 'Collection', permission: 'system:dict:query' }
       },
       {
         path: 'post',
         name: 'SysPost',
         component: () => import('@/views/system/post/index.vue'),
-        meta: { title: '岗位管理', icon: 'Postcard' }
+        meta: { title: '岗位管理', icon: 'Postcard', permission: 'system:post:query' }
       },
       {
         path: 'config',
         name: 'SysConfig',
         component: () => import('@/views/system/config/index.vue'),
-        meta: { title: '参数设置', icon: 'Tools' }
+        meta: { title: '参数设置', icon: 'Tools', permission: 'system:config:query' }
       },
       {
         path: 'log',
         name: 'SysLog',
         component: () => import('@/views/system/log/index.vue'),
-        meta: { title: '操作日志', icon: 'Document' }
+        meta: { title: '操作日志', icon: 'Document', permission: 'system:log:query' }
       },
       {
         path: 'loginlog',
         name: 'SysLoginLog',
         component: () => import('@/views/system/loginlog/index.vue'),
-        meta: { title: '登录日志', icon: 'Document' }
+        meta: { title: '登录日志', icon: 'Document', permission: 'system:loginlog:query' }
       },
       {
         path: 'notice',
         name: 'SysNotice',
         component: () => import('@/views/system/notice/index.vue'),
-        meta: { title: '通知公告', icon: 'Bell' }
+        meta: { title: '通知公告', icon: 'Bell', permission: 'system:notice:query' }
       },
       {
-        path: 'command',
-        name: 'SysCommand',
-        component: () => import('@/views/system/command/index.vue'),
-        meta: { title: '命令执行', icon: 'Terminal' }
+        path: 'message',
+        name: 'SysMessage',
+        component: () => import('@/views/system/message/index.vue'),
+        meta: { title: '消息中心', icon: 'ChatDotRound' }
+      },
+      {
+        path: 'license',
+        name: 'SystemLicense',
+        component: () => import('@/views/system/license/index.vue'),
+        meta: { title: 'License 授权', icon: 'Postcard', permission: 'system:license:query' }
+      },
+      {
+        path: 'notification-template',
+        name: 'NotificationTemplate',
+        component: () => import('@/views/system/notification-template/index.vue'),
+        meta: { title: '通知模板', icon: 'Message', permission: 'system:notification:template:list' }
+      },
+      {
+        path: 'notification-outbox',
+        name: 'NotificationOutbox',
+        component: () => import('@/views/system/notification-outbox/index.vue'),
+        meta: { title: '邮件队列', icon: 'Promotion', permission: 'system:notification:outbox:list' }
+      },
+      {
+        path: 'workorder',
+        name: 'MaintWorkOrder',
+        component: () => import('@/views/system/workorder/index.vue'),
+        meta: { title: '维修工单', icon: 'Tools', permission: 'workorder:query' }
+      },
+      {
+        path: 'data-permission',
+        name: 'DataPermission',
+        component: () => import('@/views/system/data-permission/index.vue'),
+        meta: { title: '数据权限', icon: 'Lock', permission: 'system:data-permission:query' }
       },
       {
         path: 'todo',
         name: 'SysTodo',
         component: () => import('@/views/system/todo/index.vue'),
-        meta: { title: '待办事项', icon: 'List' }
+        meta: { title: '待办事项', icon: 'List', permission: 'system:todo:query' }
       },
       {
         path: 'todo/recycle-bin',
@@ -124,7 +161,7 @@ const routes = [
         path: 'workflow/stats',
         name: 'WorkflowStats',
         component: () => import('@/views/system/workflow/stats.vue'),
-        meta: { title: '工作流统计', icon: 'TrendCharts' }
+        meta: { title: '工作流统计', icon: 'TrendCharts', permission: 'system:workflow:query' }
       },
       {
         path: 'online-user',
@@ -136,19 +173,19 @@ const routes = [
         path: 'workflow-designer',
         name: 'WorkflowDesigner',
         component: () => import('@/views/system/workflow/designer/index.vue'),
-        meta: { title: '流程设计器', icon: 'EditPen' }
+        meta: { title: '流程设计器', icon: 'EditPen', permission: 'system:workflow:query' }
       },
       {
         path: 'workflow-form',
         name: 'WorkflowForm',
         component: () => import('@/views/system/workflow-form/index.vue'),
-        meta: { title: '流程表单', icon: 'FileText' }
+        meta: { title: '流程表单', icon: 'FileText', permission: 'system:workflow:query' }
       },
       {
         path: 'workflow-form-designer',
         name: 'WorkflowFormDesigner',
         component: () => import('@/views/system/workflow-form-designer/index.vue'),
-        meta: { title: '表单设计器', icon: 'Document' }
+        meta: { title: '表单设计器', icon: 'Document', permission: 'system:workflow:query' }
       },
       {
         path: 'websocket',
@@ -160,7 +197,7 @@ const routes = [
         path: 'workflow-definition',
         name: 'WorkflowDefinition',
         component: () => import('@/views/system/workflow-definition/index.vue'),
-        meta: { title: '流程定义', icon: 'Flowchart' }
+        meta: { title: '流程定义', icon: 'Flowchart', permission: 'system:workflow:query' }
       },
       {
         path: 'workflow-task',
@@ -172,13 +209,13 @@ const routes = [
         path: 'start-process',
         name: 'StartProcess',
         component: () => import('@/views/system/start-process/index.vue'),
-        meta: { title: '发起新流程', icon: 'VideoPlay' }
+        meta: { title: '发起新流程', icon: 'VideoPlay', permission: 'system:workflow:query' }
       },
       {
         path: 'process-instance',
         name: 'ProcessInstance',
         component: () => import('@/views/system/process-instance/index.vue'),
-        meta: { title: '流程实例监控', icon: 'Monitor' }
+        meta: { title: '流程实例监控', icon: 'Monitor', permission: 'system:workflow:query' }
       },
       {
         path: 'task',
@@ -187,56 +224,10 @@ const routes = [
         meta: { title: '任务管理', icon: 'List' }
       },
       {
-        path: 'tenant-package',
-        name: 'TenantPackage',
-        component: () => import('@/views/system/tenant-package/index.vue'),
-        meta: { title: '套餐管理', icon: 'Package' }
-      },
-      {
-        path: 'data-permission',
-        name: 'DataPermission',
-        component: () => import('@/views/system/data-permission/index.vue'),
-        meta: { title: '数据权限规则', icon: 'Lock' }
-      },
-      {
         path: 'form-definition',
         name: 'FormDefinition',
         component: () => import('@/views/system/form-definition/index.vue'),
-        meta: { title: '表单定义', icon: 'Document' }
-      }
-    ]
-  },
-  {
-    path: '/job',
-    component: () => import('@/layout/index.vue'),
-    redirect: '/job/list',
-    meta: { title: '定时任务', icon: 'Timer' },
-    children: [
-      {
-        path: 'list',
-        name: 'JobList',
-        component: () => import('@/views/job/list/index.vue'),
-        meta: { title: '任务管理', icon: 'List' }
-      },
-      {
-        path: 'log',
-        name: 'JobLog',
-        component: () => import('@/views/job/log/index.vue'),
-        meta: { title: '任务日志', icon: 'Document' }
-      }
-    ]
-  },
-  {
-    path: '/generator',
-    component: () => import('@/layout/index.vue'),
-    redirect: '/generator/table',
-    meta: { title: '代码生成', icon: 'Grid' },
-    children: [
-      {
-        path: 'table',
-        name: 'GeneratorTable',
-        component: () => import('@/views/generator/table/index.vue'),
-        meta: { title: '数据表', icon: 'Grid' }
+        meta: { title: '表单定义', icon: 'Document', permission: 'system:workflow:query' }
       }
     ]
   },
@@ -336,8 +327,18 @@ router.beforeEach((to, from, next) => {
     return
   }
 
+  // 公开页面：OIDC 回调与忘记密码
+  if (to.path === '/oidc-callback' || to.path === '/reset-password') {
+    next()
+    return
+  }
+
   // 其他路由检查登录状态
   if (token) {
+    if (to.meta.permission && !hasPermission(to.meta.permission)) {
+      next({ path: '/dashboard', replace: true })
+      return
+    }
     next()
   } else {
     next({ path: '/login', replace: true })

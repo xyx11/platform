@@ -3,35 +3,82 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import router from '@/router'
 import { logger } from '@/utils/logger'
 
-// 刷新 token 锁
-let refreshSubscribers = []
-
-// 添加到刷新队列
-function subscribeTokenRefresh(cb) {
-  refreshSubscribers.push(cb)
-}
-
-// 执行刷新队列
-function onRefreshed(newToken) {
-  refreshSubscribers.forEach(cb => cb(newToken))
-  refreshSubscribers = []
-}
-
-// 请求缓存（GET 请求）
-const requestCache = new Map()
-const CACHE_TTL = 5 * 60 * 1000 // 5 分钟
-
-// 生成缓存 key
-function getCacheKey(config) {
-  return `${config.method}:${config.url}:${JSON.stringify(config.params || {})}`
-}
+// 刷新 token：并发 401 复用同一个 Promise
+let refreshPromise = null
+let reloginPromptShown = false
 
 // 请求去重
 const pendingRequests = new Map()
 
-// 生成请求 key
-function getPendingKey(config) {
-  return `${config.method}:${config.url}`
+function isAuthEndpoint(url = '') {
+  return url.includes('/auth/login') || url.includes('/auth/refresh')
+}
+
+function clearAuthState() {
+  localStorage.removeItem('access_token')
+  localStorage.removeItem('refresh_token')
+  localStorage.removeItem('user_info')
+  localStorage.removeItem('user_permissions')
+  localStorage.removeItem('user_roles')
+  localStorage.removeItem('is_refreshing')
+  localStorage.removeItem('is_relogin')
+  pendingRequests.clear()
+}
+
+function showReloginOnce() {
+  if (reloginPromptShown) return
+  reloginPromptShown = true
+  ElMessageBox.confirm('登录状态已过期，请重新登录', '提示', {
+    confirmButtonText: '重新登录',
+    cancelButtonText: '取消',
+    type: 'warning',
+    closeOnClickModal: false,
+    showClose: false
+  }).finally(() => {
+    clearAuthState()
+    reloginPromptShown = false
+    if (window.location.pathname !== '/login') {
+      window.location.href = '/login'
+    }
+  })
+}
+
+function refreshAccessToken() {
+  if (refreshPromise) return refreshPromise
+  const refreshToken = localStorage.getItem('refresh_token')
+  if (!refreshToken) return Promise.reject(new Error('没有可用的 refresh token'))
+
+  refreshPromise = service.post(
+    '/auth/refresh',
+    { refreshToken },
+    { cache: false, _skipAuthRefresh: true }
+  ).then(res => {
+    const data = res.data
+    if (!data || !data.accessToken) throw new Error('刷新 Token 失败')
+    localStorage.setItem('access_token', data.accessToken)
+    if (data.refreshToken) localStorage.setItem('refresh_token', data.refreshToken)
+    return data.accessToken
+  }).finally(() => {
+    refreshPromise = null
+  })
+  return refreshPromise
+}
+
+async function handleUnauthorized(config) {
+  if (!config || config._retry || config._skipAuthRefresh || isAuthEndpoint(config.url)) {
+    return Promise.reject(new Error('未授权'))
+  }
+  config._retry = true
+  try {
+    const token = await refreshAccessToken()
+    config.headers = config.headers || {}
+    config.headers.Authorization = 'Bearer ' + token
+    return service(config)
+  } catch (e) {
+    clearAuthState()
+    showReloginOnce()
+    return Promise.reject(e)
+  }
 }
 
 // 创建 axios 实例
@@ -80,25 +127,6 @@ service.interceptors.request.use(
       delete config.headers['Content-Type']
     }
     
-    // GET 请求缓存
-    if (config.method === 'get' && config.cache !== false) {
-      const cacheKey = getCacheKey(config)
-      const cached = requestCache.get(cacheKey)
-      if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
-        logger.log('[Cache Hit]', config.url)
-        return Promise.resolve({ data: cached.data, config, fromCache: true })
-      }
-    }
-    
-    // 请求去重（POST/PUT/DELETE）
-    if (['post', 'put', 'delete'].includes(config.method)) {
-      const pendingKey = getPendingKey(config)
-      if (pendingRequests.has(pendingKey)) {
-        logger.warn('[Duplicate Request]', config.method.toUpperCase(), config.url)
-        return pendingRequests.get(pendingKey)
-      }
-    }
-    
     // 开发环境日志
     logger.log('[Request]', config.method.toUpperCase(), config.url, config.params || '')
     return config
@@ -117,111 +145,15 @@ service.interceptors.response.use(
       return response.data
     }
     
-    // 缓存 GET 请求响应
-    if (response.config.method === 'get' && response.config.cache !== false && response.data?.code === 200) {
-      const cacheKey = getCacheKey(response.config)
-      requestCache.set(cacheKey, {
-        data: response.data,
-        timestamp: Date.now()
-      })
-      // 清理过期缓存
-      const now = Date.now()
-      for (const [key, value] of requestCache.entries()) {
-        if (now - value.timestamp > CACHE_TTL) {
-          requestCache.delete(key)
-        }
-      }
-    }
-    
-    // 清理已完成的请求
-    if (['post', 'put', 'delete'].includes(response.config.method)) {
-      const pendingKey = getPendingKey(response.config)
-      pendingRequests.delete(pendingKey)
-    }
-
     const res = response.data
 
     // 如果返回的状态码不是 200，说明接口有错误
     if (res.code !== 200) {
       // 401: 未登录或 token 过期
       if (res.code === 401) {
-        const isRefreshing = localStorage.getItem('is_refreshing')
-        const isRelogin = localStorage.getItem('is_relogin')
-
-        // 如果正在刷新 token，等待刷新完成
-        if (isRefreshing && !isRelogin) {
-          return new Promise((resolve) => {
-            subscribeTokenRefresh((newToken) => {
-              response.config.headers['Authorization'] = 'Bearer ' + newToken
-              resolve(service(response.config))
-            })
-          })
-        }
-
-        // 防止重复刷新
-        if (!isRefreshing && !isRelogin) {
-          localStorage.setItem('is_refreshing', 'true')
-
-          // 尝试刷新 token
-          const refreshToken = localStorage.getItem('refresh_token')
-          if (refreshToken) {
-            return service.post('/auth/refresh', { refreshToken })
-              .then(refreshRes => {
-                if (refreshRes.data && refreshRes.data.accessToken) {
-                  const newToken = refreshRes.data.accessToken
-                  localStorage.setItem('access_token', newToken)
-                  localStorage.removeItem('is_refreshing')
-                  onRefreshed(newToken)
-                  response.config.headers['Authorization'] = 'Bearer ' + newToken
-                  return service(response.config)
-                } else {
-                  throw new Error('刷新 Token 失败')
-                }
-              })
-              .catch(() => {
-                localStorage.removeItem('is_refreshing')
-                // 刷新失败，跳转登录
-                localStorage.setItem('is_relogin', 'true')
-                ElMessageBox.confirm('登录状态已过期，请重新登录', '提示', {
-                  confirmButtonText: '重新登录',
-                  cancelButtonText: '取消',
-                  type: 'warning',
-                  closeOnClickModal: false,
-                  showClose: false
-                }).then(() => {
-                  localStorage.removeItem('is_relogin')
-                  localStorage.removeItem('access_token')
-                  localStorage.removeItem('refresh_token')
-                  localStorage.removeItem('user_info')
-                  location.href = '/login'
-                }).catch(() => {
-                  localStorage.removeItem('is_relogin')
-                })
-                return Promise.reject(new Error('Token 已过期'))
-              })
-          } else {
-            // 没有 refresh token，直接跳转登录
-            localStorage.setItem('is_relogin', 'true')
-            ElMessageBox.confirm('登录状态已过期，请重新登录', '提示', {
-              confirmButtonText: '重新登录',
-              cancelButtonText: '取消',
-              type: 'warning',
-              closeOnClickModal: false,
-              showClose: false
-            }).then(() => {
-              localStorage.removeItem('is_relogin')
-              localStorage.removeItem('access_token')
-              localStorage.removeItem('user_info')
-              location.href = '/login'
-            }).catch(() => {
-              localStorage.removeItem('is_relogin')
-            })
-            return Promise.reject(new Error('Token 已过期'))
-          }
-        }
-      } else {
-        ElMessage.error(res.message || '请求失败')
+        return handleUnauthorized(response.config)
       }
+      ElMessage.error(res.message || '请求失败')
       return Promise.reject(new Error(res.message || '请求失败'))
     }
     return res
@@ -231,12 +163,12 @@ service.interceptors.response.use(
     let message = '网络错误'
 
     if (error.response) {
+      if (error.response.status === 401) {
+        return handleUnauthorized(error.config).catch(() => Promise.reject(error))
+      }
       switch (error.response.status) {
-        case 401:
-          message = '未授权，请重新登录'
-          break
         case 403:
-          message = '拒绝访问'
+          message = error.response.data?.message || '拒绝访问'
           break
         case 404:
           message = '请求地址不存在'
@@ -265,4 +197,54 @@ service.interceptors.response.use(
   }
 )
 
-export default service
+function shouldDedupe(config) {
+  if (!config || !['post', 'put', 'delete'].includes(String(config.method || '').toLowerCase())) {
+    return false
+  }
+  if (config._skipDedupe === true) return false
+  return !(typeof FormData !== 'undefined' && config.data instanceof FormData)
+}
+
+function pendingKeyFor(config) {
+  let payload = ''
+  try {
+    payload = JSON.stringify({ params: config.params ?? null, data: config.data ?? null })
+  } catch (e) {
+    payload = ''
+  }
+  return `${String(config.method).toLowerCase()}:${config.url}:${payload}`
+}
+
+// 可调用的 request 包装器：仅在并发 POST/PUT/DELETE 完全相同时复用同一个 Promise。
+// 不能把响应 Promise 直接从请求拦截器返回，否则 Axios 会把它当成请求 config。
+function request(config) {
+  if (!shouldDedupe(config)) return service(config)
+  const pendingKey = pendingKeyFor(config)
+  const pending = pendingRequests.get(pendingKey)
+  if (pending) {
+    logger.warn('[Duplicate Request]', String(config.method).toUpperCase(), config.url)
+    return pending
+  }
+  let promise
+  promise = service(config).finally(() => {
+    if (pendingRequests.get(pendingKey) === promise) {
+      pendingRequests.delete(pendingKey)
+    }
+  })
+  pendingRequests.set(pendingKey, promise)
+  return promise
+}
+
+request.get = service.get
+request.post = (url, data, config = {}) => request({ url, data, method: 'post', ...config })
+request.put = (url, data, config = {}) => request({ url, data, method: 'put', ...config })
+request.delete = (url, params) => {
+  if (params && params.data) {
+    return request({ url, data: params.data, method: 'delete' })
+  }
+  return request({ url, params, method: 'delete' })
+}
+request.defaults = service.defaults
+request.interceptors = service.interceptors
+
+export default request

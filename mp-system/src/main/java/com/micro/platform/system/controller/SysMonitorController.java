@@ -1,5 +1,6 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.session.SaSession;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.date.DateUtil;
@@ -17,7 +18,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.lang.management.ManagementFactory;
@@ -51,75 +51,74 @@ public class SysMonitorController {
     }
 
     @Operation(summary = "获取在线用户列表")
-    @PreAuthorize("hasAuthority('monitor:online:query')")
+    @SaCheckPermission("monitor:online:query")
     @GetMapping("/online/list")
     public Result<List<OnlineUser>> onlineList() {
         List<OnlineUser> onlineUsers = new ArrayList<>();
 
-        // 获取所有登录的 token
-        Collection<String> tokenKeys = redisTemplate.keys("satoken:*");
+        // 通过 Sa-Token 检索 token，避免猜测 Redis key 格式
+        List<String> tokenKeys = StpUtil.searchTokenValue("", 0, 1000, true);
+        String tokenPrefix = StpUtil.getStpLogic().splicingKeyTokenValue("");
         long currentTime = System.currentTimeMillis();
 
         if (tokenKeys != null && !tokenKeys.isEmpty()) {
             for (String tokenKey : tokenKeys) {
-                Object tokenObj = redisTemplate.opsForValue().get(tokenKey);
-                if (tokenObj != null) {
-                    String token = tokenKey.replace("satoken:", "");
-                    SaSession session = StpUtil.getSessionByLoginId(token);
-                    if (session != null) {
-                        OnlineUser onlineUser = new OnlineUser();
-                        onlineUser.setToken(token);
-                        onlineUser.setDeptName(ObjectUtil.toString(session.get("deptName")));
-                        onlineUser.setUserName(ObjectUtil.toString(session.get("userName")));
-                        onlineUser.setNickName(ObjectUtil.toString(session.get("nickName")));
-                        onlineUser.setIpaddr(ObjectUtil.toString(session.get("loginIp")));
-                        onlineUser.setLoginLocation(ObjectUtil.toString(session.get("loginLocation")));
-                        onlineUser.setBrowser(ObjectUtil.toString(session.get("browser")));
-                        onlineUser.setOs(ObjectUtil.toString(session.get("os")));
-                        onlineUser.setRoleKey(ObjectUtil.toString(session.get("roleKey")));
-                        onlineUser.setRoleName(ObjectUtil.toString(session.get("roleName")));
+                String token = tokenKey.startsWith(tokenPrefix)
+                        ? tokenKey.substring(tokenPrefix.length()) : tokenKey;
+                Object loginId = StpUtil.getLoginIdByToken(token);
+                SaSession session = loginId == null ? null : StpUtil.getSessionByLoginId(loginId, false);
+                if (session != null && session.get("loginTime") != null) {
+                    OnlineUser onlineUser = new OnlineUser();
+                    onlineUser.setToken(token);
+                    onlineUser.setDeptName(text(session, "deptName"));
+                    onlineUser.setUserName(text(session, "userName"));
+                    onlineUser.setNickName(text(session, "nickName"));
+                    onlineUser.setIpaddr(text(session, "loginIp"));
+                    onlineUser.setLoginLocation(text(session, "loginLocation"));
+                    onlineUser.setBrowser(text(session, "browser"));
+                    onlineUser.setOs(text(session, "os"));
+                    onlineUser.setRoleKey(text(session, "roleKey"));
+                    onlineUser.setRoleName(text(session, "roleName"));
 
-                        Object loginTime = session.get("loginTime");
-                        if (loginTime != null) {
-                            long loginTimeMillis = Long.parseLong(loginTime.toString());
-                            onlineUser.setLoginTime(DateUtil.formatDateTime(new Date(loginTimeMillis)));
-                            // 计算在线时长（分钟）
-                            long duration = (currentTime - loginTimeMillis) / 1000 / 60;
-                            onlineUser.setOnlineDuration(duration);
-                        }
-                        onlineUsers.add(onlineUser);
-                    }
+                    long loginTimeMillis = Long.parseLong(session.get("loginTime").toString());
+                    onlineUser.setLoginTime(DateUtil.formatDateTime(new Date(loginTimeMillis)));
+                    long duration = (currentTime - loginTimeMillis) / 1000 / 60;
+                    onlineUser.setOnlineDuration(duration);
+                    onlineUsers.add(onlineUser);
                 }
             }
         }
 
-        // 按在线时长排序
-        onlineUsers.sort((a, b) -> Long.compare(b.getOnlineDuration(), a.getOnlineDuration()));
+        // 按在线时长排序（无登录时间的旧会话按 0 处理）
+        onlineUsers.sort((a, b) -> Long.compare(
+                b.getOnlineDuration() == null ? 0L : b.getOnlineDuration(),
+                a.getOnlineDuration() == null ? 0L : a.getOnlineDuration()));
 
         return Result.success(onlineUsers);
     }
 
     @Operation(summary = "获取在线用户详情")
-    @PreAuthorize("hasAuthority('monitor:online:query')")
+    @SaCheckPermission("monitor:online:query")
     @GetMapping("/online/{token}")
     public Result<OnlineUser> getOnlineUser(@PathVariable String token) {
         try {
-            SaSession session = StpUtil.getSessionByLoginId(token);
+            Object loginId = StpUtil.getLoginIdByToken(token);
+            SaSession session = loginId == null ? null : StpUtil.getSessionByLoginId(loginId, false);
             if (session == null) {
-                return Result.error("用户不在线");
+                return Result.error(404, "在线会话不存在");
             }
 
             OnlineUser onlineUser = new OnlineUser();
             onlineUser.setToken(token);
-            onlineUser.setDeptName(ObjectUtil.toString(session.get("deptName")));
-            onlineUser.setUserName(ObjectUtil.toString(session.get("userName")));
-            onlineUser.setNickName(ObjectUtil.toString(session.get("nickName")));
-            onlineUser.setIpaddr(ObjectUtil.toString(session.get("loginIp")));
-            onlineUser.setLoginLocation(ObjectUtil.toString(session.get("loginLocation")));
-            onlineUser.setBrowser(ObjectUtil.toString(session.get("browser")));
-            onlineUser.setOs(ObjectUtil.toString(session.get("os")));
-            onlineUser.setRoleKey(ObjectUtil.toString(session.get("roleKey")));
-            onlineUser.setRoleName(ObjectUtil.toString(session.get("roleName")));
+            onlineUser.setDeptName(text(session, "deptName"));
+            onlineUser.setUserName(text(session, "userName"));
+            onlineUser.setNickName(text(session, "nickName"));
+            onlineUser.setIpaddr(text(session, "loginIp"));
+            onlineUser.setLoginLocation(text(session, "loginLocation"));
+            onlineUser.setBrowser(text(session, "browser"));
+            onlineUser.setOs(text(session, "os"));
+            onlineUser.setRoleKey(text(session, "roleKey"));
+            onlineUser.setRoleName(text(session, "roleName"));
 
             Object loginTime = session.get("loginTime");
             if (loginTime != null) {
@@ -137,16 +136,20 @@ public class SysMonitorController {
 
     @Operation(summary = "强制下线")
     @OperationLog(module = "在线用户", type = OperationType.OTHER, description = "强制用户下线")
-    @PreAuthorize("hasAuthority('monitor:online:forceLogout')")
+    @SaCheckPermission("monitor:online:forceLogout")
     @DeleteMapping("/online/{token}")
     public Result<Void> forceLogout(@PathVariable String token) {
         try {
             // 获取用户信息记录日志
-            SaSession session = StpUtil.getSessionByLoginId(token);
+            Object loginId = StpUtil.getLoginIdByToken(token);
+            SaSession session = loginId == null ? null : StpUtil.getSessionByLoginId(loginId, false);
+            if (session == null) {
+                return Result.error(404, "在线会话不存在");
+            }
             String userName = ObjectUtil.toString(session.get("userName"));
 
-            // 执行下线
-            StpUtil.logout(token);
+            // 执行下线（按 token 精确下线）
+            StpUtil.logoutByTokenValue(token);
 
             // 记录日志
             SysLoginLog loginLog = new SysLoginLog();
@@ -163,13 +166,13 @@ public class SysMonitorController {
 
     @Operation(summary = "批量强制下线")
     @OperationLog(module = "在线用户", type = OperationType.OTHER, description = "批量强制用户下线")
-    @PreAuthorize("hasAuthority('monitor:online:forceLogout')")
+    @SaCheckPermission("monitor:online:forceLogout")
     @DeleteMapping("/online/batch")
     public Result<Void> batchForceLogout(@RequestBody List<String> tokens) {
         try {
             for (String token : tokens) {
                 try {
-                    StpUtil.logout(token);
+                    StpUtil.logoutByTokenValue(token);
                 } catch (Exception e) {
                     // 忽略单个失败
                 }
@@ -181,7 +184,7 @@ public class SysMonitorController {
     }
 
     @Operation(summary = "获取 Redis 信息")
-    @PreAuthorize("hasAuthority('monitor:redis:query')")
+    @SaCheckPermission("monitor:redis:query")
     @GetMapping("/redis")
     public Result<RedisInfo> redisInfo() {
         RedisInfo redisInfo = new RedisInfo();
@@ -216,7 +219,7 @@ public class SysMonitorController {
     }
 
     @Operation(summary = "获取服务器信息")
-    @PreAuthorize("hasAuthority('monitor:server:query')")
+    @SaCheckPermission("monitor:server:query")
     @GetMapping("/server")
     public Result<ServerInfo> serverInfo() {
         ServerInfo serverInfo = new ServerInfo();
@@ -268,7 +271,7 @@ public class SysMonitorController {
     }
 
     @Operation(summary = "获取缓存统计")
-    @PreAuthorize("hasAuthority('monitor:cache:query')")
+    @SaCheckPermission("monitor:cache:query")
     @GetMapping("/cache")
     public Result<Map<String, Object>> cacheStats() {
         Map<String, Object> stats = new HashMap<>();
@@ -371,7 +374,7 @@ public class SysMonitorController {
 
 
     @Operation(summary = "获取线程详细信息")
-    @PreAuthorize("hasAuthority('monitor:server:query')")
+    @SaCheckPermission("monitor:server:query")
     @GetMapping("/threads")
     public Result<Map<String, Object>> threads() {
         Map<String, Object> result = new HashMap<>();
@@ -407,7 +410,7 @@ public class SysMonitorController {
     }
 
     @Operation(summary = "获取数据库连接池统计")
-    @PreAuthorize("hasAuthority('monitor:server:query')")
+    @SaCheckPermission("monitor:server:query")
     @GetMapping("/datasource")
     public Result<Map<String, Object>> datasource() {
         Map<String, Object> stats = new HashMap<>();
@@ -428,7 +431,7 @@ public class SysMonitorController {
 
     @Operation(summary = "清除指定缓存")
     @OperationLog(module = "缓存管理", type = OperationType.OTHER, description = "清除指定缓存")
-    @PreAuthorize("hasAuthority('monitor:cache:clear')")
+    @SaCheckPermission("monitor:cache:clear")
     @DeleteMapping("/cache/{cacheName}")
     public Result<Void> clearCache(@PathVariable String cacheName) {
         try {
@@ -444,7 +447,7 @@ public class SysMonitorController {
 
     @Operation(summary = "清除所有缓存")
     @OperationLog(module = "缓存管理", type = OperationType.OTHER, description = "清除所有缓存")
-    @PreAuthorize("hasAuthority('monitor:cache:clear')")
+    @SaCheckPermission("monitor:cache:clear")
     @DeleteMapping("/cache/all")
     public Result<Void> clearAllCache() {
         try {
@@ -459,7 +462,7 @@ public class SysMonitorController {
     }
 
     @Operation(summary = "获取缓存键列表")
-    @PreAuthorize("hasAuthority('monitor:cache:query')")
+    @SaCheckPermission("monitor:cache:query")
     @GetMapping("/cache/keys")
     public Result<List<String>> getCacheKeys(@RequestParam(required = false) String pattern) {
         try {
@@ -496,4 +499,10 @@ public class SysMonitorController {
         String str = obj.toString();
         return str == null || str.isEmpty() ? defaultValue : str;
     }
+
+    private String text(SaSession session, String key) {
+        Object value = session.get(key);
+        return value == null ? null : value.toString();
+    }
+
 }

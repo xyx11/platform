@@ -37,7 +37,7 @@ public class SysTodoRecycleBinServiceImpl extends ServiceImplX<SysTodoRecycleBin
         // 获取待办信息
         SysTodo todo = todoMapper.selectById(todoId);
         if (todo == null) {
-            throw new BusinessException("待办事项不存在");
+            throw new BusinessException(404, "待办事项不存在");
         }
 
         // 创建回收站记录
@@ -63,7 +63,7 @@ public class SysTodoRecycleBinServiceImpl extends ServiceImplX<SysTodoRecycleBin
     public void recoverTodo(Long recycleId) {
         SysTodoRecycleBin recycleBin = baseMapper.selectById(recycleId);
         if (recycleBin == null) {
-            throw new BusinessException("回收站记录不存在");
+            throw new BusinessException(404, "回收站记录不存在");
         }
 
         if (recycleBin.getIsRecover() != null && recycleBin.getIsRecover() == 1) {
@@ -92,7 +92,7 @@ public class SysTodoRecycleBinServiceImpl extends ServiceImplX<SysTodoRecycleBin
     public void deletePermanently(Long recycleId) {
         SysTodoRecycleBin recycleBin = baseMapper.selectById(recycleId);
         if (recycleBin == null) {
-            throw new BusinessException("回收站记录不存在");
+            throw new BusinessException(404, "回收站记录不存在");
         }
 
         // 删除回收站记录

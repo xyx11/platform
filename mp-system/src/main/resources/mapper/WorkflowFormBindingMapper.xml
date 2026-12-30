@@ -29,46 +29,55 @@
         create_by, create_time, update_by, update_time, del_flag
     </sql>
 
+    <sql id="Binding_With_Definition_Columns">
+        a.binding_id, a.process_definition_key, a.process_definition_name,
+        a.task_definition_key, a.task_name, a.form_key, a.form_name,
+        a.form_type, a.status, a.remark, a.assignee_type, a.assignee,
+        a.create_by, a.create_time, a.update_by, a.update_time, a.del_flag,
+        COALESCE(b.form_schema, a.form_schema) AS form_schema,
+        COALESCE(b.form_config, a.form_config) AS form_config
+    </sql>
+
     <select id="selectBindings" resultType="com.micro.platform.system.entity.WorkflowFormBinding">
-        SELECT a.*, b.form_schema, b.form_config 
+        SELECT <include refid="Binding_With_Definition_Columns"/>
         FROM workflow_form_binding a 
         LEFT JOIN form_definition b ON a.form_key = b.form_code 
         WHERE a.del_flag = 0
         <if test="processDefinitionKey != null and processDefinitionKey != ''">
-            AND process_definition_key = #{processDefinitionKey}
+            AND a.process_definition_key = #{processDefinitionKey}
         </if>
         <if test="taskDefinitionKey != null and taskDefinitionKey != ''">
-            AND task_definition_key = #{taskDefinitionKey}
+            AND a.task_definition_key = #{taskDefinitionKey}
         </if>
-        ORDER BY form_type, task_name
+        ORDER BY a.form_type, a.task_name
     </select>
 
     <select id="selectProcessBindings" resultType="com.micro.platform.system.entity.WorkflowFormBinding">
-        SELECT a.*, b.form_schema, b.form_config 
+        SELECT <include refid="Binding_With_Definition_Columns"/>
         FROM workflow_form_binding a 
         LEFT JOIN form_definition b ON a.form_key = b.form_code 
         WHERE a.del_flag = 0
-        AND process_definition_key = #{processDefinitionKey}
-        ORDER BY form_type, task_name
+        AND a.process_definition_key = #{processDefinitionKey}
+        ORDER BY a.form_type, a.task_name
     </select>
 
     <select id="selectStartForm" resultType="com.micro.platform.system.entity.WorkflowFormBinding">
-        SELECT a.*, b.form_schema, b.form_config 
+        SELECT <include refid="Binding_With_Definition_Columns"/>
         FROM workflow_form_binding a 
         LEFT JOIN form_definition b ON a.form_key = b.form_code 
         WHERE a.del_flag = 0
-        AND process_definition_key = #{processKey}
-        AND form_type = 1
+        AND a.process_definition_key = #{processKey}
+        AND a.form_type = 1
         LIMIT 1
     </select>
 
     <select id="selectTaskForm" resultType="com.micro.platform.system.entity.WorkflowFormBinding">
-        SELECT a.*, b.form_schema, b.form_config 
+        SELECT <include refid="Binding_With_Definition_Columns"/>
         FROM workflow_form_binding a 
         LEFT JOIN form_definition b ON a.form_key = b.form_code 
         WHERE a.del_flag = 0
-        AND task_definition_key = #{taskDefinitionKey}
-        AND form_type = 2
+        AND a.task_definition_key = #{taskDefinitionKey}
+        AND a.form_type = 2
         LIMIT 1
     </select>
 

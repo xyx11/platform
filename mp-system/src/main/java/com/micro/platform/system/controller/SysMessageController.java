@@ -1,6 +1,8 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.micro.platform.common.core.exception.BusinessException;
 import com.micro.platform.common.core.result.PageResult;
 import com.micro.platform.common.core.result.Result;
 import com.micro.platform.common.log.annotation.OperationLog;
@@ -10,7 +12,6 @@ import com.micro.platform.system.entity.SysMessage;
 import com.micro.platform.system.service.SysMessageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -32,7 +33,7 @@ public class SysMessageController {
 
     @GetMapping("/list")
     @Operation(summary = "查询消息列表")
-    @PreAuthorize("@ss.hasPermission('system:message:list')")
+    @SaCheckPermission("system:message:list")
     @OperationLog(module = "消息中心", type = OperationType.QUERY)
     public Result<PageResult<SysMessage>> list(SysMessage message,
                                                 @RequestParam(defaultValue = "1") Integer pageNum,
@@ -45,10 +46,11 @@ public class SysMessageController {
     @GetMapping("/my-messages")
     @Operation(summary = "获取我的消息")
     @OperationLog(module = "消息中心", type = OperationType.QUERY)
-    public Result<PageResult<SysMessage>> myMessages(@RequestParam(defaultValue = "1") Integer pageNum,
+    public Result<PageResult<SysMessage>> myMessages(@RequestParam(required = false) Integer isRead,
+                                                      @RequestParam(defaultValue = "1") Integer pageNum,
                                                       @RequestParam(defaultValue = "10") Integer pageSize) {
         Long userId = SecurityUtil.getUserId();
-        Page<SysMessage> page = messageService.selectUserMessages(userId, pageNum, pageSize);
+        Page<SysMessage> page = messageService.selectUserMessages(userId, isRead, pageNum, pageSize);
         PageResult<SysMessage> result = PageResult.build(page);
         return Result.success(result);
     }
@@ -63,7 +65,7 @@ public class SysMessageController {
 
     @GetMapping("/{id}")
     @Operation(summary = "获取消息详情")
-    @PreAuthorize("@ss.hasPermission('system:message:query')")
+    @SaCheckPermission("system:message:query")
     @OperationLog(module = "消息中心", type = OperationType.QUERY)
     public Result<SysMessage> get(@PathVariable Long id) {
         SysMessage message = messageService.getById(id);
@@ -72,7 +74,7 @@ public class SysMessageController {
 
     @PostMapping("/send")
     @Operation(summary = "发送消息")
-    @PreAuthorize("@ss.hasPermission('system:message:add')")
+    @SaCheckPermission("system:message:add")
     @OperationLog(module = "消息中心", type = OperationType.INSERT)
     public Result<Void> send(@RequestBody SysMessage message) {
         messageService.sendMessage(message);
@@ -81,13 +83,10 @@ public class SysMessageController {
 
     @PostMapping("/batch-send")
     @Operation(summary = "批量发送消息")
-    @PreAuthorize("@ss.hasPermission('system:message:add')")
+    @SaCheckPermission("system:message:add")
     @OperationLog(module = "消息中心", type = OperationType.INSERT)
-    public Result<Void> batchSend(@RequestBody Map<String, Object> params) {
-        SysMessage message = (SysMessage) params.get("message");
-        @SuppressWarnings("unchecked")
-        List<Long> receiverIds = (List<Long>) params.get("receiverIds");
-        messageService.batchSendMessage(message, receiverIds);
+    public Result<Void> batchSend(@RequestBody BatchSendRequest request) {
+        messageService.batchSendMessage(request.message(), request.receiverIds());
         return Result.success();
     }
 
@@ -111,7 +110,7 @@ public class SysMessageController {
 
     @DeleteMapping("/{id}")
     @Operation(summary = "删除消息")
-    @PreAuthorize("@ss.hasPermission('system:message:remove')")
+    @SaCheckPermission("system:message:remove")
     @OperationLog(module = "消息中心", type = OperationType.DELETE)
     public Result<Void> delete(@PathVariable Long id) {
         Long userId = SecurityUtil.getUserId();
@@ -119,20 +118,49 @@ public class SysMessageController {
         return Result.success();
     }
 
+    @DeleteMapping("/my/{id}")
+    @Operation(summary = "删除我的消息")
+    @OperationLog(module = "消息中心", type = OperationType.DELETE)
+    public Result<Void> deleteMy(@PathVariable Long id) {
+        Long userId = SecurityUtil.getUserId();
+        SysMessage message = messageService.getById(id);
+        if (message == null) {
+            throw new BusinessException(404, "消息不存在");
+        }
+        if (message.getReceiverId() == null || message.getReceiverId() == 0
+                || !message.getReceiverId().equals(userId)) {
+            throw new BusinessException(403, "无权删除该消息");
+        }
+        messageService.removeById(id);
+        return Result.success();
+    }
+
     @PostMapping("/withdraw/{id}")
     @Operation(summary = "撤回消息")
-    @PreAuthorize("@ss.hasPermission('system:message:withdraw')")
+    @SaCheckPermission("system:message:withdraw")
     @OperationLog(module = "消息中心", type = OperationType.UPDATE)
     public Result<Void> withdraw(@PathVariable Long id) {
         messageService.withdrawMessage(id);
         return Result.success();
     }
 
+    @PostMapping("/cleanup")
+    @Operation(summary = "清理过期/超期消息")
+    @SaCheckPermission("system:message:remove")
+    @OperationLog(module = "消息中心", type = OperationType.DELETE)
+    public Result<Integer> cleanup(@RequestParam(required = false) Integer days) {
+        return Result.success(messageService.cleanupMessages(days));
+    }
+
     @GetMapping("/stats")
     @Operation(summary = "获取消息统计")
     @OperationLog(module = "消息中心", type = OperationType.QUERY)
+    @SaCheckPermission("system:message:query")
     public Result<Map<String, Object>> stats() {
         Map<String, Object> stats = messageService.getMessageStats();
         return Result.success(stats);
+    }
+
+    public record BatchSendRequest(SysMessage message, List<Long> receiverIds) {
     }
 }

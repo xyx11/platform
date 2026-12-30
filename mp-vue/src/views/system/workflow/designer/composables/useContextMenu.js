@@ -68,18 +68,45 @@ export function useContextMenu(options = {}) {
     hideMenu()
 
     try {
+      // 添加操作前的确认提示
+      let shouldProceed = true
+
+      if (action === MENU_ACTIONS.DELETE) {
+        const selection = bpmnModeler?.value?.get('selection')
+        const selected = selection?.get()
+        if (selected?.length > 0) {
+          shouldProceed = await ElMessageBox.confirm(
+            `确定要删除选中的 ${selected.length} 个元素吗？`,
+            '确认删除',
+            {
+              confirmButtonText: '确定',
+              cancelButtonText: '取消',
+              type: 'warning'
+            }
+          ).then(() => true).catch(() => false)
+        }
+      }
+
+      if (!shouldProceed) return
+
       switch (action) {
         case MENU_ACTIONS.UNDO:
           if (bpmnModeler?.value) {
             bpmnModeler.value.get('commandStack').undo()
-            ElMessage.success('已撤销')
+            ElMessage.success({
+              message: '已撤销',
+              duration: 1000
+            })
           }
           break
 
         case MENU_ACTIONS.REDO:
           if (bpmnModeler?.value) {
             bpmnModeler.value.get('commandStack').redo()
-            ElMessage.success('已重做')
+            ElMessage.success({
+              message: '已重做',
+              duration: 1000
+            })
           }
           break
 
@@ -117,23 +144,51 @@ export function useContextMenu(options = {}) {
       }
     } catch (error) {
       logger.error('执行菜单动作失败:', error)
-      ElMessage.error('操作失败：' + error.message)
+      ElMessage.error({
+        message: '操作失败：' + error.message,
+        duration: 2000
+      })
     }
   }
 
   /**
    * 删除选中元素
    */
-  const deleteSelected = () => {
+  const deleteSelected = async () => {
     if (!bpmnModeler?.value) return
 
-    const modeling = bpmnModeler.value.get('modeling')
     const selection = bpmnModeler.value.get('selection')
     const selected = selection.get()
 
     if (selected.length > 0) {
-      modeling.removeElements(selected)
-      ElMessage.success('已删除')
+      // 增加删除确认
+      try {
+        const confirm = await ElMessageBox.confirm(
+          `确定要删除选中的 ${selected.length} 个元素吗？\n此操作不可撤销！`,
+          '确认删除',
+          {
+            confirmButtonText: '确定删除',
+            cancelButtonText: '取消',
+            type: 'warning',
+            dangerouslyUseHTMLString: true,
+            customClass: 'delete-confirm-dialog'
+          }
+        )
+
+        if (confirm) {
+          const modeling = bpmnModeler.value.get('modeling')
+          modeling.removeElements(selected)
+
+          ElMessage.success({
+            message: `已删除 ${selected.length} 个元素`,
+            duration: 1500,
+            showClose: true
+          })
+        }
+      } catch (error) {
+        // 用户取消删除操作
+        ElMessage.info('已取消删除操作')
+      }
     } else {
       ElMessage.warning('请先选择要删除的元素')
     }
@@ -195,20 +250,42 @@ export function useContextMenu(options = {}) {
       return
     }
 
-    const copyPaste = bpmnModeler.value.get('copyPaste')
-    const canvas = bpmnModeler.value.get('canvas')
+    // 增加复制确认
+    try {
+      const confirm = await ElMessageBox.confirm(
+        `确定要复制选中的 ${selected.length} 个元素吗？`,
+        '确认复制',
+        {
+          confirmButtonText: '确定复制',
+          cancelButtonText: '取消',
+          type: 'info'
+        }
+      )
 
-    // 复制
-    copyPaste.copy(selected)
+      if (confirm) {
+        const copyPaste = bpmnModeler.value.get('copyPaste')
+        const canvas = bpmnModeler.value.get('canvas')
 
-    // 粘贴（偏移 50 像素）
-    const rootElement = canvas.getRootElement()
-    copyPaste.paste({
-      element: rootElement,
-      point: { x: 150, y: 150 }
-    })
+        // 复制
+        copyPaste.copy(selected)
 
-    ElMessage.success('已复制')
+        // 粘贴（偏移 50 像素）
+        const rootElement = canvas.getRootElement()
+        copyPaste.paste({
+          element: rootElement,
+          point: { x: 150, y: 150 }
+        })
+
+        ElMessage.success({
+          message: `已复制 ${selected.length} 个元素`,
+          duration: 1500,
+          showClose: true
+        })
+      }
+    } catch (error) {
+      // 用户取消复制操作
+      ElMessage.info('已取消复制操作')
+    }
   }
 
   /**

@@ -1,5 +1,6 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.micro.platform.common.core.result.PageResult;
 import com.micro.platform.common.core.result.Result;
@@ -9,7 +10,6 @@ import com.micro.platform.system.entity.FormData;
 import com.micro.platform.system.service.FormDataService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -31,7 +31,7 @@ public class FormDataController {
 
     @GetMapping("/list")
     @Operation(summary = "查询表单数据列表")
-    @PreAuthorize("@ss.hasPermission('system:form-data:list')")
+    @SaCheckPermission("system:form-data:list")
     @OperationLog(module = "动态表单数据", type = OperationType.QUERY)
     public Result<PageResult<FormData>> list(@RequestParam(required = false) Long formId,
                                               @RequestParam(defaultValue = "1") Integer pageNum,
@@ -43,7 +43,7 @@ public class FormDataController {
 
     @GetMapping("/{id}")
     @Operation(summary = "获取表单数据详情")
-    @PreAuthorize("@ss.hasPermission('system:form-data:query')")
+    @SaCheckPermission("system:form-data:query")
     @OperationLog(module = "动态表单数据", type = OperationType.QUERY)
     public Result<FormData> get(@PathVariable Long id) {
         FormData formData = formDataService.getFormDataDetail(id);
@@ -68,7 +68,7 @@ public class FormDataController {
 
     @PostMapping("/audit/{id}")
     @Operation(summary = "审核表单数据")
-    @PreAuthorize("@ss.hasPermission('system:form-data:audit')")
+    @SaCheckPermission("system:form-data:audit")
     @OperationLog(module = "动态表单数据", type = OperationType.UPDATE)
     public Result<Void> audit(@PathVariable Long id,
                               @RequestParam Integer status,
@@ -79,7 +79,7 @@ public class FormDataController {
 
     @DeleteMapping("/{ids}")
     @Operation(summary = "删除表单数据")
-    @PreAuthorize("@ss.hasPermission('system:form-data:remove')")
+    @SaCheckPermission("system:form-data:remove")
     @OperationLog(module = "动态表单数据", type = OperationType.DELETE)
     public Result<Void> delete(@PathVariable List<Long> ids) {
         formDataService.deleteFormData(ids);

@@ -10,6 +10,7 @@ import org.flowable.engine.repository.ProcessDefinition;
 import org.flowable.engine.repository.ProcessDefinitionQuery;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.task.api.Task;
+import org.flowable.common.engine.api.FlowableObjectNotFoundException;
 import com.micro.platform.common.core.exception.BusinessException;
 import com.micro.platform.common.security.util.SecurityUtil;
 import com.micro.platform.system.service.WorkflowService;
@@ -271,7 +272,12 @@ public class WorkflowServiceImpl implements WorkflowService {
         // 获取当前任务信息
         Task currentTask = taskService.createTaskQuery().taskId(taskId).singleResult();
         if (currentTask == null) {
-            throw new BusinessException("任务不存在");
+            throw new BusinessException(404, "任务不存在");
+        }
+
+        Long currentUserId = SecurityUtil.getUserId();
+        if (currentUserId == null || !currentUserId.toString().equals(currentTask.getAssignee())) {
+            throw new BusinessException(403, "无权处理该任务");
         }
 
         String processInstanceId = currentTask.getProcessInstanceId();
@@ -302,7 +308,11 @@ public class WorkflowServiceImpl implements WorkflowService {
 
     @Override
     public Map<String, Object> getProcessVariables(String processInstanceId) {
-        return runtimeService.getVariables(processInstanceId);
+        try {
+            return runtimeService.getVariables(processInstanceId);
+        } catch (FlowableObjectNotFoundException e) {
+            throw new BusinessException(404, "流程实例不存在");
+        }
     }
 
     @Override
@@ -334,6 +344,7 @@ public class WorkflowServiceImpl implements WorkflowService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = "processDefinitions", allEntries = true)
     public void suspendProcessDefinition(String processDefinitionId) {
         log.info("挂起流程定义：{}", processDefinitionId);
         repositoryService.suspendProcessDefinitionById(processDefinitionId, true, null);
@@ -341,6 +352,7 @@ public class WorkflowServiceImpl implements WorkflowService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = "processDefinitions", allEntries = true)
     public void activateProcessDefinition(String processDefinitionId) {
         log.info("激活流程定义：{}", processDefinitionId);
         repositoryService.activateProcessDefinitionById(processDefinitionId, true, null);
@@ -468,7 +480,7 @@ public class WorkflowServiceImpl implements WorkflowService {
                 .singleResult();
 
         if (definition == null) {
-            throw new BusinessException("流程定义不存在");
+            throw new BusinessException(404, "流程定义不存在");
         }
 
         String resourceName = definition.getResourceName();
@@ -509,7 +521,7 @@ public class WorkflowServiceImpl implements WorkflowService {
                 .singleResult();
 
         if (instance == null) {
-            throw new BusinessException("流程实例不存在");
+            throw new BusinessException(404, "流程实例不存在");
         }
 
         Map<String, Object> result = convertProcessInstanceToMap(instance);
@@ -594,7 +606,7 @@ public class WorkflowServiceImpl implements WorkflowService {
                 .singleResult();
 
         if (definition == null) {
-            throw new BusinessException("流程定义不存在");
+            throw new BusinessException(404, "流程定义不存在");
         }
 
         // Delete old bindings

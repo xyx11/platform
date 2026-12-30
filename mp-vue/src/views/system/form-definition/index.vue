@@ -10,7 +10,7 @@
         </div>
       </template>
 
-      <el-table :data="formList" v-loading="loading" style="width: 100%">
+      <el-table :data="pagedFormList" v-loading="loading" style="width: 100%">
         <el-table-column prop="formName" label="表单名称" show-overflow-tooltip />
         <el-table-column prop="formCode" label="表单编码" width="150" />
         <el-table-column label="表单类型" width="100">
@@ -128,7 +128,7 @@
 </template>
 
 <script setup name="FormDefinition">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/utils/request'
 
@@ -143,7 +143,7 @@ const total = ref(0)
 
 const formRef = ref(null)
 const formData = reactive({
-  id: null,
+  formId: null,
   formName: '',
   formCode: '',
   formType: 1,
@@ -188,8 +188,8 @@ const getFormList = async () => {
       method: 'get',
       params: { pageNum: pageNum.value, pageSize: pageSize.value }
     })
-    formList.value = res.data?.records || []
-    total.value = res.data?.total || 0
+    formList.value = Array.isArray(res.data) ? res.data : (res.data?.records || [])
+    total.value = formList.value.length
   } catch (error) {
     ElMessage.error('获取表单列表失败：' + error.message)
   } finally {
@@ -224,8 +224,9 @@ const handlePublish = (row) => {
   ).then(async () => {
     try {
       await request({
-        url: `/system/form-definition/publish/${row.id}`,
-        method: 'post'
+        url: '/system/form-definition',
+        method: 'put',
+        data: { formId: row.formId, status: 1 }
       })
       ElMessage.success('发布成功')
       getFormList()
@@ -248,8 +249,9 @@ const handleDisable = (row) => {
   ).then(async () => {
     try {
       await request({
-        url: `/system/form-definition/disable/${row.id}`,
-        method: 'post'
+        url: '/system/form-definition',
+        method: 'put',
+        data: { formId: row.formId, status: 0 }
       })
       ElMessage.success('停用成功')
       getFormList()
@@ -272,7 +274,7 @@ const handleDelete = (row) => {
   ).then(async () => {
     try {
       await request({
-        url: `/system/form-definition/${row.id}`,
+        url: `/system/form-definition/${row.formId}`,
         method: 'delete'
       })
       ElMessage.success('删除成功')
@@ -299,8 +301,8 @@ const submitForm = async () => {
           return
         }
 
-        const url = formData.id ? '/system/form-definition' : '/system/form-definition'
-        const method = formData.id ? 'put' : 'post'
+        const url = '/system/form-definition'
+        const method = formData.formId ? 'put' : 'post'
 
         await request({
           url,
@@ -308,7 +310,7 @@ const submitForm = async () => {
           data: formData
         })
 
-        ElMessage.success(formData.id ? '更新成功' : '新建成功')
+        ElMessage.success(formData.formId ? '更新成功' : '新建成功')
         dialogVisible.value = false
         getFormList()
       } catch (error) {
@@ -324,7 +326,7 @@ const submitForm = async () => {
 const handleDialogClose = () => {
   formRef.value?.resetFields()
   Object.assign(formData, {
-    id: null,
+    formId: null,
     formName: '',
     formCode: '',
     formType: 1,
@@ -335,8 +337,16 @@ const handleDialogClose = () => {
   })
 }
 
+const pagedFormList = computed(() => {
+  const start = (pageNum.value - 1) * pageSize.value
+  return formList.value.slice(start, start + pageSize.value)
+})
+
 // 分页
-const handleSizeChange = () => getFormList()
+const handleSizeChange = () => {
+  pageNum.value = 1
+  getFormList()
+}
 const handleCurrentChange = () => getFormList()
 
 onMounted(() => {

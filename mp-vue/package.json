@@ -1,12 +1,15 @@
 {
   "name": "micro-platform-vue",
-  "version": "1.0.0",
+  "version": "0.15.0",
   "description": "Java EE 分布式微服务架构平台 - 前端",
   "private": true,
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test:route-permissions": "node scripts/test-route-permissions.mjs",
+    "test:workflow-forms": "node scripts/test-workflow-form-schema.mjs",
+    "test:web-performance": "node scripts/test-web-performance.mjs",
     "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs --fix --ignore-path .gitignore"
   },
   "dependencies": {

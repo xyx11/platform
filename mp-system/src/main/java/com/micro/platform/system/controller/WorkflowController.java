@@ -1,5 +1,6 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.micro.platform.common.core.result.Result;
 import com.micro.platform.common.log.annotation.OperationLog;
 import com.micro.platform.common.log.annotation.OperationType;
@@ -10,7 +11,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.flowable.engine.repository.ProcessDefinition;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.task.api.Task;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -35,7 +35,7 @@ public class WorkflowController {
 
     @PostMapping("/start/{processDefinitionKey}")
     @Operation(summary = "启动流程")
-    @PreAuthorize("@ss.hasPermission('system:workflow:start')")
+    @SaCheckPermission("system:workflow:start")
     @OperationLog(module = "工作流", type = OperationType.OTHER)
     public Result<Map<String, Object>> startProcess(@PathVariable String processDefinitionKey,
                                                      @RequestParam String businessKey,
@@ -50,7 +50,7 @@ public class WorkflowController {
 
     @PostMapping("/instance/start")
     @Operation(summary = "启动流程实例（通过流程定义 ID）")
-    @PreAuthorize("@ss.hasPermission('system:workflow:start')")
+    @SaCheckPermission("system:workflow:start")
     @OperationLog(module = "工作流", type = OperationType.OTHER)
     public Result<Map<String, Object>> startProcessInstance(@RequestParam String processDefinitionId,
                                                              @RequestParam(required = false) String businessKey,
@@ -90,7 +90,7 @@ public class WorkflowController {
 
     @PostMapping("/complete/{taskId}")
     @Operation(summary = "完成任务")
-    @PreAuthorize("@ss.hasPermission('system:workflow:complete')")
+    @SaCheckPermission("system:workflow:complete")
     @OperationLog(module = "工作流", type = OperationType.UPDATE)
     public Result<Void> completeTask(@PathVariable String taskId,
                                       @RequestBody(required = false) Map<String, Object> variables) {
@@ -100,7 +100,7 @@ public class WorkflowController {
 
     @GetMapping("/variables/{processInstanceId}")
     @Operation(summary = "获取流程变量")
-    @PreAuthorize("@ss.hasPermission('system:workflow:query')")
+    @SaCheckPermission("system:workflow:query")
     @OperationLog(module = "工作流", type = OperationType.QUERY)
     public Result<Map<String, Object>> getVariables(@PathVariable String processInstanceId) {
         Map<String, Object> variables = workflowService.getProcessVariables(processInstanceId);
@@ -109,7 +109,7 @@ public class WorkflowController {
 
     @DeleteMapping("/instance/{processInstanceId}")
     @Operation(summary = "删除流程实例")
-    @PreAuthorize("@ss.hasPermission('system:workflow:delete')")
+    @SaCheckPermission("system:workflow:delete")
     @OperationLog(module = "工作流", type = OperationType.DELETE)
     public Result<Void> deleteProcessInstance(@PathVariable String processInstanceId,
                                                @RequestParam(required = false) String deleteReason) {
@@ -119,7 +119,7 @@ public class WorkflowController {
 
     @PostMapping("/instance/suspend/{processInstanceId}")
     @Operation(summary = "挂起流程实例")
-    @PreAuthorize("@ss.hasPermission('system:workflow:suspend')")
+    @SaCheckPermission("system:workflow:suspend")
     @OperationLog(module = "工作流", type = OperationType.OTHER)
     public Result<Void> suspendProcess(@PathVariable String processInstanceId) {
         workflowService.suspendProcess(processInstanceId);
@@ -128,7 +128,7 @@ public class WorkflowController {
 
     @PostMapping("/instance/activate/{processInstanceId}")
     @Operation(summary = "激活流程实例")
-    @PreAuthorize("@ss.hasPermission('system:workflow:activate')")
+    @SaCheckPermission("system:workflow:activate")
     @OperationLog(module = "工作流", type = OperationType.OTHER)
     public Result<Void> activateProcess(@PathVariable String processInstanceId) {
         workflowService.activateProcess(processInstanceId);
@@ -137,7 +137,7 @@ public class WorkflowController {
 
     @PostMapping("/definition/suspend/{processDefinitionId}")
     @Operation(summary = "挂起流程定义")
-    @PreAuthorize("@ss.hasPermission('system:workflow:suspend')")
+    @SaCheckPermission("system:workflow:suspend")
     @OperationLog(module = "工作流", type = OperationType.OTHER)
     public Result<Void> suspendProcessDefinition(@PathVariable String processDefinitionId) {
         workflowService.suspendProcessDefinition(processDefinitionId);
@@ -146,7 +146,7 @@ public class WorkflowController {
 
     @PostMapping("/definition/activate/{processDefinitionId}")
     @Operation(summary = "激活流程定义")
-    @PreAuthorize("@ss.hasPermission('system:workflow:activate')")
+    @SaCheckPermission("system:workflow:activate")
     @OperationLog(module = "工作流", type = OperationType.OTHER)
     public Result<Void> activateProcessDefinition(@PathVariable String processDefinitionId) {
         workflowService.activateProcessDefinition(processDefinitionId);
@@ -155,7 +155,7 @@ public class WorkflowController {
 
     @PostMapping("/deploy")
     @Operation(summary = "部署流程定义")
-    @PreAuthorize("@ss.hasPermission('system:workflow:deploy')")
+    @SaCheckPermission("system:workflow:deploy")
     @OperationLog(module = "工作流", type = OperationType.OTHER)
     public Result<Map<String, Object>> deploy(@RequestParam String name,
                                                @RequestParam String bpmnXml) {
@@ -165,7 +165,7 @@ public class WorkflowController {
 
     @PostMapping("/save")
     @Operation(summary = "保存流程定义")
-    @PreAuthorize("@ss.hasPermission('system:workflow:save')")
+    @SaCheckPermission("system:workflow:save")
     @OperationLog(module = "工作流", type = OperationType.INSERT)
     public Result<Void> saveDefinition(@RequestBody Map<String, String> params) {
         String name = params.get("name");
@@ -177,7 +177,7 @@ public class WorkflowController {
 
     @GetMapping("/definition/list")
     @Operation(summary = "获取流程定义列表")
-    @PreAuthorize("@ss.hasPermission('system:workflow:query')")
+    @SaCheckPermission("system:workflow:query")
     @OperationLog(module = "工作流", type = OperationType.QUERY)
     public Result<Map<String, Object>> getProcessDefinitions(@RequestParam(required = false) String category) {
         Map<String, Object> result = workflowService.getProcessDefinitions(category);
@@ -186,7 +186,7 @@ public class WorkflowController {
 
     @GetMapping("/definition/{processDefinitionId}")
     @Operation(summary = "获取流程定义详情")
-    @PreAuthorize("@ss.hasPermission('system:workflow:query')")
+    @SaCheckPermission("system:workflow:query")
     @OperationLog(module = "工作流", type = OperationType.QUERY)
     public Result<Map<String, Object>> getProcessDefinition(@PathVariable String processDefinitionId) {
         Map<String, Object> result = workflowService.getProcessDefinition(processDefinitionId);
@@ -195,7 +195,7 @@ public class WorkflowController {
 
     @DeleteMapping("/definition/{deploymentId}")
     @Operation(summary = "删除流程定义")
-    @PreAuthorize("@ss.hasPermission('system:workflow:delete')")
+    @SaCheckPermission("system:workflow:delete")
     @OperationLog(module = "工作流", type = OperationType.DELETE)
     public Result<Void> deleteProcessDefinition(@PathVariable String deploymentId) {
         workflowService.deleteProcessDefinition(deploymentId);
@@ -204,7 +204,7 @@ public class WorkflowController {
 
     @GetMapping("/definition/bpmn/{processDefinitionId}")
     @Operation(summary = "获取 BPMN 流程定义 XML")
-    @PreAuthorize("@ss.hasPermission('system:workflow:query')")
+    @SaCheckPermission("system:workflow:query")
     @OperationLog(module = "工作流", type = OperationType.QUERY)
     public Result<Map<String, String>> getProcessDefinitionBpmn(@PathVariable String processDefinitionId) {
         String bpmnXml = workflowService.getProcessDefinitionBpmn(processDefinitionId);
@@ -215,7 +215,7 @@ public class WorkflowController {
 
     @GetMapping("/instance/list")
     @Operation(summary = "获取运行中的流程实例列表")
-    @PreAuthorize("@ss.hasPermission('system:workflow:query')")
+    @SaCheckPermission("system:workflow:query")
     @OperationLog(module = "工作流", type = OperationType.QUERY)
     public Result<List<Map<String, Object>>> getRunningProcessInstances(
             @RequestParam(required = false) String processDefinitionKey,
@@ -226,7 +226,7 @@ public class WorkflowController {
 
     @GetMapping("/instance/{processInstanceId}")
     @Operation(summary = "获取流程实例详情")
-    @PreAuthorize("@ss.hasPermission('system:workflow:query')")
+    @SaCheckPermission("system:workflow:query")
     @OperationLog(module = "工作流", type = OperationType.QUERY)
     public Result<Map<String, Object>> getProcessInstance(@PathVariable String processInstanceId) {
         Map<String, Object> result = workflowService.getProcessInstance(processInstanceId);
@@ -235,7 +235,7 @@ public class WorkflowController {
 
     @GetMapping("/instance/{processInstanceId}/history")
     @Operation(summary = "获取流程历史活动轨迹")
-    @PreAuthorize("@ss.hasPermission('system:workflow:query')")
+    @SaCheckPermission("system:workflow:query")
     @OperationLog(module = "工作流", type = OperationType.QUERY)
     public Result<List<Map<String, Object>>> getProcessInstanceHistory(@PathVariable String processInstanceId) {
         List<Map<String, Object>> result = workflowService.getProcessInstanceHistory(processInstanceId);
@@ -244,7 +244,7 @@ public class WorkflowController {
 
     @GetMapping("/stats")
     @Operation(summary = "获取流程实例统计信息")
-    @PreAuthorize("@ss.hasPermission('system:workflow:query')")
+    @SaCheckPermission("system:workflow:query")
     @OperationLog(module = "工作流", type = OperationType.QUERY)
     public Result<Map<String, Object>> getProcessInstanceStats() {
         Map<String, Object> result = workflowService.getProcessInstanceStats();
@@ -253,7 +253,7 @@ public class WorkflowController {
 
     @PostMapping("/form/config")
     @Operation(summary = "保存表单配置")
-    @PreAuthorize("@ss.hasPermission('system:workflow:save')")
+    @SaCheckPermission("system:workflow:save")
     @OperationLog(module = "工作流表单", type = OperationType.INSERT)
     public Result<Void> saveFormConfig(@RequestBody Map<String, Object> config) {
         workflowService.saveFormConfig(config);
@@ -262,7 +262,7 @@ public class WorkflowController {
 
     @GetMapping("/form/start/{processKey}")
     @Operation(summary = "获取启动表单")
-    @PreAuthorize("@ss.hasPermission('system:workflow:query')")
+    @SaCheckPermission("system:workflow:query")
     @OperationLog(module = "工作流表单", type = OperationType.QUERY)
     public Result<Map<String, Object>> getStartForm(@PathVariable String processKey) {
         Map<String, Object> form = workflowService.getStartForm(processKey);
@@ -271,7 +271,7 @@ public class WorkflowController {
 
     @GetMapping("/form/task/{taskDefinitionKey}")
     @Operation(summary = "获取任务表单")
-    @PreAuthorize("@ss.hasPermission('system:workflow:query')")
+    @SaCheckPermission("system:workflow:query")
     @OperationLog(module = "工作流表单", type = OperationType.QUERY)
     public Result<Map<String, Object>> getTaskForm(@PathVariable String taskDefinitionKey) {
         Map<String, Object> form = workflowService.getTaskForm(taskDefinitionKey);

@@ -3,6 +3,9 @@ package com.micro.platform.system.config;
 import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.dao.SaTokenDao;
 import cn.dev33.satoken.dao.SaTokenDaoRedisJackson;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +39,7 @@ public class SaTokenRedisConfig {
 
             // 调用 init 方法初始化 Redis 连接和序列化器
             saTokenDao.init(redisConnectionFactory);
+            tightenObjectMapper(saTokenDao.objectMapper);
 
             // 设置到 SaManager
             SaManager.setSaTokenDao(saTokenDao);
@@ -46,5 +50,22 @@ public class SaTokenRedisConfig {
             log.error("配置 Sa-Token Redis 存储失败", e);
             throw new RuntimeException("Sa-Token Redis 配置失败", e);
         }
+    }
+
+    private static void tightenObjectMapper(ObjectMapper objectMapper) {
+        if (objectMapper == null) {
+            return;
+        }
+        objectMapper.activateDefaultTyping(
+                BasicPolymorphicTypeValidator.builder()
+                        .allowIfSubType("java.lang.")
+                        .allowIfSubType("java.util.")
+                        .allowIfSubType("java.time.")
+                        .allowIfSubType("com.micro.platform.")
+                        .allowIfSubType("cn.dev33.satoken.")
+                        .allowIfSubTypeIsArray()
+                        .build(),
+                ObjectMapper.DefaultTyping.NON_FINAL,
+                JsonTypeInfo.As.PROPERTY);
     }
 }

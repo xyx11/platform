@@ -98,7 +98,7 @@ public class SysNoticeServiceImpl extends ServiceImplX<SysNoticeMapper, SysNotic
         // 检查公告是否存在
         SysNotice notice = getById(noticeId);
         if (notice == null) {
-            throw new BusinessException("公告不存在");
+            throw new BusinessException(404, "公告不存在");
         }
 
         // 查询是否已存在记录

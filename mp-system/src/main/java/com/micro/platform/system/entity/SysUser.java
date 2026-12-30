@@ -1,5 +1,6 @@
 package com.micro.platform.system.entity;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
@@ -43,8 +44,9 @@ public class SysUser implements Serializable {
     private String username;
 
     /**
-     * 密码
+     * 密码：只允许写入，任何接口响应都不返回
      */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
 
     /**
@@ -86,6 +88,11 @@ public class SysUser implements Serializable {
      * 最后登录时间
      */
     private LocalDateTime loginDate;
+
+    /**
+     * 密码最后修改时间（密码过期策略使用）
+     */
+    private LocalDateTime passwordUpdateTime;
 
     /**
      * 创建者 ID

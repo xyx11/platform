@@ -1,5 +1,6 @@
 package com.micro.platform.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.micro.platform.common.core.result.Result;
 import com.micro.platform.common.log.annotation.OperationLog;
@@ -8,7 +9,6 @@ import com.micro.platform.system.entity.SysTodoRecycleBin;
 import com.micro.platform.system.service.SysTodoRecycleBinService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -34,7 +34,7 @@ public class SysTodoRecycleBinController {
 
     @Operation(summary = "移动到回收站")
     @OperationLog(module = "任务回收站", type = OperationType.DELETE, description = "移动到回收站")
-    @PreAuthorize("hasAuthority('system:todo:remove')")
+    @SaCheckPermission("system:todo:remove")
     @PostMapping("/move/{todoId}")
     public Result<Void> moveToRecycleBin(@PathVariable Long todoId) {
         sysTodoRecycleBinService.moveToRecycleBin(todoId);
@@ -43,7 +43,7 @@ public class SysTodoRecycleBinController {
 
     @Operation(summary = "恢复待办")
     @OperationLog(module = "任务回收站", type = OperationType.UPDATE, description = "恢复待办")
-    @PreAuthorize("hasAuthority('system:todo:edit')")
+    @SaCheckPermission("system:todo:edit")
     @PostMapping("/recover/{recycleId}")
     public Result<Void> recoverTodo(@PathVariable Long recycleId) {
         sysTodoRecycleBinService.recoverTodo(recycleId);
@@ -52,7 +52,7 @@ public class SysTodoRecycleBinController {
 
     @Operation(summary = "永久删除")
     @OperationLog(module = "任务回收站", type = OperationType.DELETE, description = "永久删除")
-    @PreAuthorize("hasAuthority('system:todo:remove')")
+    @SaCheckPermission("system:todo:remove")
     @DeleteMapping("/{recycleId}")
     public Result<Void> deletePermanently(@PathVariable Long recycleId) {
         sysTodoRecycleBinService.deletePermanently(recycleId);
@@ -61,7 +61,7 @@ public class SysTodoRecycleBinController {
 
     @Operation(summary = "清空回收站")
     @OperationLog(module = "任务回收站", type = OperationType.DELETE, description = "清空回收站")
-    @PreAuthorize("hasAuthority('system:todo:remove')")
+    @SaCheckPermission("system:todo:remove")
     @DeleteMapping("/clear")
     public Result<Void> clearRecycleBin() {
         sysTodoRecycleBinService.clearRecycleBin();

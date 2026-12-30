@@ -1,0 +1,129 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: micro-system
+  namespace: micro-platform
+  labels:
+    app.kubernetes.io/name: micro-system
+    app.kubernetes.io/part-of: micro-platform
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: micro-system
+  ports:
+    - name: http
+      port: 8082
+      targetPort: http
+      nodePort: 30082
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: micro-system-data
+  namespace: micro-platform
+  labels:
+    app.kubernetes.io/name: micro-system
+    app.kubernetes.io/part-of: micro-platform
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: micro-system
+  namespace: micro-platform
+  labels:
+    app.kubernetes.io/name: micro-system
+    app.kubernetes.io/part-of: micro-platform
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: micro-system
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: micro-system
+        app.kubernetes.io/part-of: micro-platform
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: micro-system
+          image: micro-platform/system:k8s-local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8082
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+            - name: SERVER_PORT
+              value: "8082"
+            - name: TZ
+              value: Asia/Shanghai
+            - name: JAVA_OPTS
+              value: "-Xms256m -Xmx512m -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Shanghai"
+            - name: DB_URL
+              value: jdbc:mysql://mysql:3306/micro_platform?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+            - name: DB_USERNAME
+              value: root
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: micro-platform-secrets
+                  key: DB_PASSWORD
+            - name: REDIS_HOST
+              value: redis
+            - name: REDIS_PORT
+              value: "6379"
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: micro-platform-secrets
+                  key: REDIS_PASSWORD
+            - name: FILE_UPLOAD_PATH
+              value: /data/uploads
+            - name: API_DOCS_ENABLED
+              value: "false"
+          volumeMounts:
+            - name: data
+              mountPath: /data/uploads
+          resources:
+            requests:
+              cpu: 200m
+              memory: 384Mi
+            limits:
+              cpu: "1"
+              memory: 768Mi
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 90
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: micro-system-data

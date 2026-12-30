@@ -1,0 +1,27 @@
+[Unit]
+Description=Micro Platform (private deployment)
+Documentation=file:@PREFIX@/current/docs/OPERATIONS.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@PREFIX@
+EnvironmentFile=@PREFIX@/conf/micro-platform.env
+# 启动脚本会为加密 JAR 添加 ClassFinal javaagent，环境变量由 EnvironmentFile 提供。
+ExecStart=@PREFIX@/current/scripts/run-jar.sh
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65536
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=@PREFIX@/data @PREFIX@/logs @PREFIX@/run @PREFIX@/conf
+
+[Install]
+WantedBy=multi-user.target

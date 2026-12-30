@@ -27,8 +27,8 @@
         <div class="header-actions">
           <span class="card-title">字典类型列表</span>
           <div class="card-buttons">
-            <el-button type="primary" icon="Plus" @click="handleAddType">新增字典类型</el-button>
-            <el-button type="danger" icon="Delete" :disabled="typeMultiple" @click="handleBatchDeleteType">批量删除</el-button>
+            <el-button v-permission="'system:dict:add'" type="primary" icon="Plus" @click="handleAddType">新增字典类型</el-button>
+            <el-button v-permission="'system:dict:remove'" type="danger" icon="Delete" :disabled="typeMultiple" @click="handleBatchDeleteType">批量删除</el-button>
             <el-button type="success" icon="Download" @click="handleExportType">导出字典</el-button>
           </div>
         </div>
@@ -58,8 +58,8 @@
         <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" icon="Setting" @click="handleDataList(row)">字典数据</el-button>
-            <el-button link type="primary" icon="Edit" @click="handleEditType(row)">修改</el-button>
-            <el-button link type="danger" icon="Delete" @click="handleDeleteType(row)">删除</el-button>
+            <el-button v-permission="'system:dict:edit'" link type="primary" icon="Edit" @click="handleEditType(row)">修改</el-button>
+            <el-button v-permission="'system:dict:remove'" link type="danger" icon="Delete" @click="handleDeleteType(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -119,8 +119,8 @@
     >
       <div class="data-header">
         <div class="data-header-actions">
-          <el-button type="primary" icon="Plus" @click="handleAddData">新增字典数据</el-button>
-          <el-button type="danger" icon="Delete" :disabled="dataMultiple" @click="handleBatchDeleteData">批量删除</el-button>
+          <el-button v-permission="'system:dict:add'" type="primary" icon="Plus" @click="handleAddData">新增字典数据</el-button>
+          <el-button v-permission="'system:dict:remove'" type="danger" icon="Delete" :disabled="dataMultiple" @click="handleBatchDeleteData">批量删除</el-button>
         </div>
       </div>
       <el-table
@@ -146,8 +146,8 @@
         </el-table-column>
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" icon="Edit" @click="handleEditData(row)">修改</el-button>
-            <el-button link type="danger" icon="Delete" @click="handleDeleteData(row)">删除</el-button>
+            <el-button v-permission="'system:dict:edit'" link type="primary" icon="Edit" @click="handleEditData(row)">修改</el-button>
+            <el-button v-permission="'system:dict:remove'" link type="danger" icon="Delete" @click="handleDeleteData(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -365,7 +365,7 @@ const handleExportType = () => {
     pageNum: 1,
     pageSize: 1000
   }
-  request.get('/system/dict/type/export', { params: queryParams, responseType: 'blob' }).then(res => {
+  request.get('/system/dict/type/export', { params: queryParams }, { responseType: 'blob' }).then(res => {
     downloadExcel(res, '字典数据_' + new Date().getTime() + '.xlsx')
     ElMessage.success('导出成功')
   })
