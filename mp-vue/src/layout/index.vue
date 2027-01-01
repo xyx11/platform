@@ -2,7 +2,7 @@
   <div class="layout-container" :class="'layout-' + layoutMode">
     <!-- 横向顶部菜单 -->
     <template v-if="layoutMode === 'horizontal'">
-      <div class="top-nav">
+      <div class="top-nav" role="navigation" aria-label="主导航">
         <div class="top-nav-left">
           <div class="logo">
             <div class="logo-icon">
@@ -13,10 +13,11 @@
           <el-menu
             :default-active="activeMenu"
             mode="horizontal"
+            menu-trigger="click"
             :unique-opened="true"
             background-color="#fff"
             text-color="#333"
-            active-text-color="#1e80ff"
+            active-text-color="#0b63ce"
             @select="handleMenuSelect"
           >
             <template v-for="route in menuRoutes" :key="route.path">
@@ -43,35 +44,35 @@
         <div class="top-nav-right">
           <div class="header-actions">
             <el-tooltip :content="layoutMode === 'horizontal' ? '切换到侧边栏模式' : '切换到顶部菜单模式'" placement="bottom">
-              <div class="action-btn" @click="toggleLayoutMode">
+              <button type="button" class="action-btn" :aria-label="layoutMode === 'horizontal' ? '切换到侧边栏模式' : '切换到顶部菜单模式'" @click="toggleLayoutMode">
                 <el-icon :size="18"><Menu /></el-icon>
-              </div>
+              </button>
             </el-tooltip>
             <el-tooltip :content="isDark ? '切换浅色模式' : '切换深色模式'" placement="bottom">
-              <div class="action-btn" @click="toggleTheme">
+              <button type="button" class="action-btn" :aria-label="isDark ? '切换浅色模式' : '切换深色模式'" @click="toggleTheme">
                 <el-icon :size="18"><component :is="isDark ? 'Sunny' : 'Moon'" /></el-icon>
-              </div>
+              </button>
             </el-tooltip>
             <el-tooltip content="刷新页面 (Ctrl+R)" placement="bottom">
-              <div class="action-btn" @click="refreshPage">
+              <button type="button" class="action-btn" aria-label="刷新页面" @click="refreshPage">
                 <el-icon :size="18"><Refresh /></el-icon>
-              </div>
+              </button>
             </el-tooltip>
             <el-tooltip :content="isFullScreen ? '退出全屏' : '全屏'" placement="bottom">
-              <div class="action-btn" @click="toggleFullScreen">
+              <button type="button" class="action-btn" :aria-label="isFullScreen ? '退出全屏' : '全屏'" @click="toggleFullScreen">
                 <el-icon :size="18"><FullScreen /></el-icon>
-              </div>
+              </button>
             </el-tooltip>
             <el-tooltip content="消息通知" placement="bottom">
-              <div class="action-btn">
+              <button type="button" class="action-btn" aria-label="消息通知">
                 <NoticeIcon />
-              </div>
+              </button>
             </el-tooltip>
           </div>
           <el-divider direction="vertical" />
           <el-dropdown @command="handleCommand">
             <span class="user-info">
-              <el-avatar :size="28" src="https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png" />
+              <el-avatar :size="28" alt="" src="https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png" />
               <span class="username">{{ userInfo.nickname || userInfo.username || '管理员' }}</span>
               <el-icon :size="14"><ArrowDown /></el-icon>
             </span>
@@ -87,7 +88,7 @@
       </div>
 
       <el-container class="main-container">
-        <div class="tabs-container">
+        <div class="tabs-container" role="region" aria-label="已打开页面">
           <div class="tabs-wrapper">
             <el-tabs
               ref="tabsRef"
@@ -160,7 +161,7 @@
 
     <!-- 侧边栏菜单模式 -->
     <template v-else>
-      <el-aside :width="sidebarWidth" :class="{ 'is-collapse': isCollapse }" class="sidebar">
+      <el-aside id="site-sidebar" :width="sidebarWidth" :class="{ 'is-collapse': isCollapse }" class="sidebar">
         <div class="logo">
           <div class="logo-icon">
             <el-icon :size="22"><Platform /></el-icon>
@@ -174,7 +175,7 @@
           :unique-opened="true"
           background-color="#fff"
           text-color="#333"
-          active-text-color="#1e80ff"
+          active-text-color="#0b63ce"
           @select="handleMenuSelect"
         >
           <template v-for="route in menuRoutes" :key="route.path">
@@ -202,14 +203,14 @@
       <el-container class="main-container">
         <el-header class="header">
           <div class="header-left">
-            <div class="collapse-btn" @click="toggleCollapse">
+            <button type="button" class="collapse-btn" :aria-label="isCollapse ? '展开侧边栏' : '收起侧边栏'" :aria-expanded="!isCollapse" aria-controls="site-sidebar" @click="toggleCollapse">
               <el-icon :size="18">
                 <component :is="isCollapse ? 'Expand' : 'Fold'" />
               </el-icon>
-            </div>
-            <div class="action-btn" @click="toggleLayoutMode" title="切换到顶部菜单模式">
+            </button>
+            <button type="button" class="action-btn" aria-label="切换到顶部菜单模式" @click="toggleLayoutMode" title="切换到顶部菜单模式">
               <el-icon :size="18"><Menu /></el-icon>
-            </div>
+            </button>
             <el-breadcrumb separator="/">
               <el-breadcrumb-item :to="{ path: '/' }">首页</el-breadcrumb-item>
               <el-breadcrumb-item v-if="currentRoute">{{ currentRoute.meta.title }}</el-breadcrumb-item>
@@ -218,30 +219,30 @@
           <div class="header-right">
             <div class="header-actions">
               <el-tooltip :content="isDark ? '切换浅色模式' : '切换深色模式'" placement="bottom">
-                <div class="action-btn" @click="toggleTheme">
+                <button type="button" class="action-btn" :aria-label="isDark ? '切换浅色模式' : '切换深色模式'" @click="toggleTheme">
                   <el-icon :size="18"><component :is="isDark ? 'Sunny' : 'Moon'" /></el-icon>
-                </div>
+                </button>
               </el-tooltip>
               <el-tooltip content="刷新页面 (Ctrl+R)" placement="bottom">
-                <div class="action-btn" @click="refreshPage">
+                <button type="button" class="action-btn" aria-label="刷新页面" @click="refreshPage">
                   <el-icon :size="18"><Refresh /></el-icon>
-                </div>
+                </button>
               </el-tooltip>
               <el-tooltip :content="isFullScreen ? '退出全屏' : '全屏'" placement="bottom">
-                <div class="action-btn" @click="toggleFullScreen">
+                <button type="button" class="action-btn" :aria-label="isFullScreen ? '退出全屏' : '全屏'" @click="toggleFullScreen">
                   <el-icon :size="18"><FullScreen /></el-icon>
-                </div>
+                </button>
               </el-tooltip>
               <el-tooltip content="消息通知" placement="bottom">
-                <div class="action-btn">
+                <button type="button" class="action-btn" aria-label="消息通知">
                   <NoticeIcon />
-                </div>
+                </button>
               </el-tooltip>
             </div>
             <el-divider direction="vertical" />
             <el-dropdown @command="handleCommand">
               <span class="user-info">
-                <el-avatar :size="28" src="https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png" />
+                <el-avatar :size="28" alt="" src="https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png" />
                 <span class="username">{{ userInfo.nickname || userInfo.username || '管理员' }}</span>
                 <el-icon :size="14"><ArrowDown /></el-icon>
               </span>
@@ -255,7 +256,7 @@
             </el-dropdown>
           </div>
         </el-header>
-        <div class="tabs-container">
+        <div class="tabs-container" role="region" aria-label="已打开页面">
           <div class="tabs-wrapper">
             <el-tabs
               ref="tabsRef"
@@ -376,7 +377,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, nextTick, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { hasPermission } from '@/utils/permission'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
@@ -402,6 +403,128 @@ const MAX_TABS = 10  // 最大标签页数量
 // 布局模式：horizontal = 横向菜单，vertical = 侧边栏菜单
 const layoutMode = ref(localStorage.getItem('layoutMode') || 'horizontal')
 const isCollapse = ref(false)
+let topMenuA11yObserver = null
+
+// Element Plus 在横向菜单溢出时会自动插入“⋯”子菜单；它只有图标，需要名称。
+const syncTopMenuA11y = () => {
+  const overflow = document.querySelector('.top-nav .el-menu > .el-sub-menu__hide-arrow')
+  if (overflow && overflow.getAttribute('aria-label') !== '更多导航菜单') {
+    overflow.setAttribute('aria-label', '更多导航菜单')
+  }
+  // Element Plus 将 ariaHaspopup 直接作为自定义属性渲染，HTML 会把它小写为
+  // 无效的 ariahaspopup；将展开菜单的触发器恢复到标准 aria-haspopup。
+  for (const submenu of document.querySelectorAll('.top-nav .el-sub-menu')) {
+    if (!submenu.hasAttribute('ariahaspopup')) continue
+    submenu.setAttribute('aria-haspopup', 'menu')
+    submenu.removeAttribute('ariahaspopup')
+  }
+  for (const item of getTopMenuItems()) {
+    if (item.tabIndex !== 0) item.tabIndex = 0
+    if (item.classList.contains('is-active')) item.setAttribute('aria-current', 'page')
+    else item.removeAttribute('aria-current')
+  }
+}
+
+const getTopMenuItems = () => {
+  return Array.from(document.querySelectorAll(
+    '.top-nav .el-menu > .el-menu-item, .top-nav .el-menu > .el-sub-menu'
+  )).filter((item) => item.getClientRects().length > 0)
+}
+
+const getVisibleTopSubmenuItems = () => {
+  return Array.from(document.querySelectorAll(
+    '.el-menu--popup > .el-menu-item, .el-menu--popup > .el-sub-menu'
+  )).filter((item) => item.getClientRects().length > 0)
+}
+
+// Element Plus 计算菜单溢出后重渲染的顶层项会丢失它挂载时设的 tabindex；
+// 用 roving 方向键补齐键盘进入入口，防止 Tab 无法到达主导航。
+const handleTopNavKeydown = async (event) => {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+  const current = document.activeElement
+  const items = getTopMenuItems()
+
+  if (current?.closest?.('.el-menu--popup')) {
+    const popupItems = getVisibleTopSubmenuItems()
+    const index = popupItems.indexOf(current)
+    if (index < 0) return
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      current.click()
+      return
+    }
+    if (event.key === 'Tab') {
+      const opener = items.find((item) => item.getAttribute('aria-expanded') === 'true')
+      if (opener) {
+        event.preventDefault()
+        opener.querySelector(':scope > .el-sub-menu__title')?.click()
+        const openerIndex = items.indexOf(opener)
+        const offset = event.shiftKey ? -1 : 1
+        const next = items[(openerIndex + offset + items.length) % items.length]
+        await nextTick()
+        next?.focus()
+      }
+      return
+    }
+    let nextIndex = -1
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') nextIndex = (index + 1) % popupItems.length
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') nextIndex = (index - 1 + popupItems.length) % popupItems.length
+    else if (event.key === 'Home') nextIndex = 0
+    else if (event.key === 'End') nextIndex = popupItems.length - 1
+    if (nextIndex >= 0) {
+      event.preventDefault()
+      popupItems[nextIndex].focus()
+    } else if (event.key === 'Escape') {
+      const opener = items.find((item) => item.getAttribute('aria-expanded') === 'true')
+      if (opener) {
+        event.preventDefault()
+        opener.querySelector(':scope > .el-sub-menu__title')?.click()
+        opener.focus()
+      }
+    }
+    return
+  }
+
+  const currentIndex = items.indexOf(current)
+  if (currentIndex < 0) return
+
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    if (current.classList.contains('el-sub-menu')) {
+      const wasOpen = current.getAttribute('aria-expanded') === 'true'
+      current.querySelector(':scope > .el-sub-menu__title')?.click()
+      await nextTick()
+      if (!wasOpen) getVisibleTopSubmenuItems()[0]?.focus()
+    } else {
+      current.click()
+    }
+    return
+  }
+
+  if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
+      current.classList.contains('el-sub-menu')) {
+    event.preventDefault()
+    if (current.getAttribute('aria-expanded') !== 'true') {
+      current.querySelector(':scope > .el-sub-menu__title')?.click()
+      await nextTick()
+    }
+    const popupItems = getVisibleTopSubmenuItems()
+    if (popupItems.length) {
+      popupItems[event.key === 'ArrowDown' ? 0 : popupItems.length - 1].focus()
+    }
+    return
+  }
+
+  let nextIndex = -1
+  if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % items.length
+  else if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + items.length) % items.length
+  else if (event.key === 'Home') nextIndex = 0
+  else if (event.key === 'End') nextIndex = items.length - 1
+  if (nextIndex >= 0) {
+    event.preventDefault()
+    items[nextIndex].focus()
+  }
+}
 
 const sidebarWidth = computed(() => {
   return isCollapse.value ? '64px' : '220px'
@@ -607,9 +730,12 @@ const closeAllTabs = () => {
 const isHome = (path) => path === '/dashboard'
 
 // 切换布局模式
-const toggleLayoutMode = () => {
+const toggleLayoutMode = async () => {
   layoutMode.value = layoutMode.value === 'horizontal' ? 'vertical' : 'horizontal'
   localStorage.setItem('layoutMode', layoutMode.value)
+  await nextTick()
+  const nextLabel = layoutMode.value === 'horizontal' ? '切换到侧边栏模式' : '切换到顶部菜单模式'
+  document.querySelector(`.layout-container .action-btn[aria-label="${nextLabel}"]`)?.focus()
 }
 
 const toggleCollapse = () => { isCollapse.value = !isCollapse.value }
@@ -801,6 +927,12 @@ watch(() => route.path, async (newPath) => {
 
 onMounted(() => {
   getUserInfo()
+  syncTopMenuA11y()
+  const layoutEl = document.querySelector('.layout-container')
+  if (layoutEl && typeof MutationObserver !== 'undefined') {
+    topMenuA11yObserver = new MutationObserver(syncTopMenuA11y)
+    topMenuA11yObserver.observe(layoutEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] })
+  }
   const savedTheme = localStorage.getItem('theme')
   if (savedTheme === 'dark') {
     isDark.value = true
@@ -832,6 +964,13 @@ onMounted(() => {
       }
     }
   })
+  document.addEventListener('keydown', handleTopNavKeydown, true)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', handleTopNavKeydown, true)
+  topMenuA11yObserver?.disconnect()
+  topMenuA11yObserver = null
 })
 </script>
 
@@ -850,6 +989,20 @@ $sidebar-collapse-width: 64px;
 $header-height: 50px;
 $tabs-height: 42px;
 $top-nav-height: 60px;
+
+button.action-btn,
+button.collapse-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+}
+
+button.action-btn:focus-visible,
+button.collapse-btn:focus-visible {
+  outline: 2px solid #0a84ff;
+  outline-offset: 2px;
+}
 
 .layout-container {
   display: flex;
@@ -1543,7 +1696,7 @@ $top-nav-height: 60px;
 
     .tabs-count {
       font-size: 12px;
-      color: $text-secondary;
+      color: #666666;
       padding: 2px 8px;
       background: $bg-color-gray;
       border-radius: 4px;
@@ -1703,29 +1856,35 @@ $top-nav-height: 60px;
   }
 }
 
-.fade-enter-active,
+.fade-enter-active {
+  transition: opacity 0.08s ease-out;
+}
+
 .fade-leave-active {
-  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 0.05s ease-in;
 }
 
 .fade-enter-from {
   opacity: 0;
-  transform: translateY(8px) scale(0.98);
 }
 
 .fade-enter-to {
   opacity: 1;
-  transform: translateY(0) scale(1);
 }
 
 .fade-leave-from {
   opacity: 1;
-  transform: translateY(0) scale(1);
 }
 
 .fade-leave-to {
   opacity: 0;
-  transform: translateY(-8px) scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-enter-active,
+  .fade-leave-active {
+    transition: none;
+  }
 }
 
 // 标签页动画
@@ -2012,7 +2171,6 @@ html.dark {
     }
   }
 }
-</style>
 
 // 页面加载进度条
 .page-loading {
@@ -2054,3 +2212,56 @@ html.dark {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
 }
+
+// 窄屏把横向导航换到第二行，避免与用户区争抢空间后被压成 0 宽。
+@media (max-width: 1023px) {
+  .top-nav {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 4px 12px 0;
+
+    .top-nav-left {
+      order: 2;
+      flex: 1 0 100%;
+      width: 100%;
+      min-height: 44px;
+      overflow: visible;
+
+      .logo {
+        display: none;
+      }
+
+      :deep(.el-menu) {
+        width: 100%;
+        max-width: 100%;
+        height: 44px;
+        overflow-x: visible;
+
+        .el-menu-item,
+        .el-sub-menu__title {
+          height: 44px;
+          line-height: 44px;
+        }
+      }
+    }
+
+    .top-nav-right {
+      order: 1;
+      margin-left: auto;
+    }
+  }
+}
+
+.top-nav :deep(.el-menu > .el-menu-item:focus-visible),
+.top-nav :deep(.el-menu > .el-sub-menu:focus-visible) {
+  outline: 2px solid #0a84ff;
+  outline-offset: -3px;
+  border-radius: 8px;
+}
+
+:global(.el-menu--popup .el-menu-item:focus-visible) {
+  outline: 2px solid #0a84ff !important;
+  outline-offset: -3px;
+  border-radius: 6px;
+}
+</style>

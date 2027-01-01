@@ -1,7 +1,984 @@
 # 自动质量提升计划
 
-更新时间：2026-12-30
+更新时间：2026-12-31
 状态：持续迭代中
+
+## 第 196 轮（布局图标操作变成可聚焦、有声明的原生按钮）
+
+- 审计发现水平/侧边布局的 10 个 `.action-btn` 操作和侧边栏折叠
+  `.collapse-btn` 都是带 `@click` 的 `<div>`：鼠标能点，键盘 Tab 不可达，
+  也没有可访问名字（ElTooltip 的提示不被读屏当按钮名）。
+- 将水平 5 个、侧边栏 6 个改为 `<button type="button">`；补
+  `aria-label`（切换布局/深色/刷新/全屏/通知、展开/收起侧边栏），折叠按钮
+  另加 `aria-expanded` 与 `aria-controls="site-sidebar"`（`aside id`）。
+  `.action-btn/.collapse-btn` 去掉原生按钮边框背景；`:focus-visible` 2px
+  `#0a84ff` 焦点环。`toggleLayoutMode` 改 async：`await nextTick()` 后
+  聚焦新布局里同名切换按钮（`aria-label` 变体），切换不丢焦点。
+- 契约：`test-workflow-form-schema.mjs` 断言无 clickable div、10 个按钮、
+  aria-label、折叠/展开 aria-expanded、toggle 后 focus；`test:workflow-forms`、
+  route19、web-performance、build5.10s（`assets/index.CFtSTB0U.js`）通过。
+- host 3001 Chrome 9366：top 5 个按钮全为 `<button>`+非空名字
+  （切换到侧边栏模式/切换深色模式/刷新页面/全屏/消息通知）；焦点环
+  3px solid（Chrome 放大后）可见；click 切换布局后 active 仍在
+  “切换到顶部菜单模式”，侧边栏 5 按钮 + collapse-btn 全名（收起侧边栏/
+  aria-expanded=true/aria-controls=site-sidebar）；折叠后 label 变
+  “展开侧边栏”、expanded=false；切回水平后焦点回“切换到侧边栏模式”；
+  theme click 后 dark=true 且 label 变“切换浅色模式”，再点恢复；
+  axe（button-name, aria-allowed-attr）violations[]，EXC[] HTTP[]。
+  截图：`screenshots/form-studio-196-header-button-focus.png`。
+  注：CDP 合成 Enter 未触发按钮 native click（headless 无文本 hit-test），随后用
+  `document.activeElement.click()` 验证 click 与焦点；DOM 语义已确认为真 button。
+- 已 ci-local 通过、重建镜像并 rollout（pod `micro-frontend-679ff4b4d4-fq5rj`，
+  18080 入口 `assets/index.CFtSTB0U.js`）；18080 复验 5 个 top buttons 均
+  BUTTON+aria-label，focus outline solid 3px；click 切换后焦点落 sidebar 的
+  “切换到顶部菜单模式”，collapse-btn 的 aria-label/expanded/controls 正确，
+  axe(button-name/aria-allowed-attr) violations[]；最后切回水平并确认 active
+  回到“切换到侧边栏模式”。`EXC[]`、`HTTP[]`。截图带 `-k8s`。
+
+## 第 195 轮（主导航当前项可被屏幕阅读器识别）
+
+- 验收后发现：`/tool/build` 时顶层「系统工具」虽有 `.is-active` 和
+  `role="menuitem"`、tabindex=0，但没有 `aria-current`；axe 不报错，但屏幕
+  阅读器无法从菜单项本身得知当前所在页面。
+- 在 `mp-vue/src/layout/index.vue` 的 `syncTopMenuA11y` 中，遍历可见顶层
+  菜单：`.is-active` 时 `setAttribute('aria-current', 'page')`，否则
+  `removeAttribute('aria-current')`。现有 MutationObserver（class 变化）会
+  在路由切换时重新同步。`test-workflow-form-schema.mjs` 加 3 条源码断言。
+- host Chrome 9365 实测：`/tool/build` 时 top-nav 中 `系统工具` 是唯一
+  `[aria-current]` 且值为 page；点击「首页」到 /dashboard 后仅「首页」
+  aria-current=page、系统工具旧值清除；回 /tool/build 后恢复系统工具。
+  `exceptions=[]`、`httpFailures=[]`。截图：
+  `screenshots/form-studio-195-aria-current.png`。
+- 另复验 axe 剩余 aria-valid-attr-value 4 为 incomplete（不是 violation），
+  `document.getElementById` 对4个 aria-controls 目标都存在——是 axe 对未渲染
+  popper 的不确定性，不作为缺陷修改。`test:workflow-forms`、route19、
+  test:web-performance、build 5.17s（入口 `assets/index.CI2s4wfP.js`）通过。
+- 已 ci-local 通过、重建镜像并 rollout（pod `micro-frontend-7fd8c587cc-rf2rw`，
+  18080 入口同上）；kind 上复验 `/tool/build` 唯一 `系统工具` aria-current=page，
+  点击「首页」后仅「首页」为 page，回 Form Studio 后恢复系统工具；
+  `exceptions=[]`、`httpFailures=[]`。截图：
+  `screenshots/form-studio-195-aria-current-k8s.png`。
+
+## 第 194 轮（Tab 离开主导航弹出子菜单时关闭并去相邻顶层菜单）
+
+- 193 轮遗留：从 `.el-menu--popup` 里的项按 Tab，Chromium 的默认顺序先回到
+  opener 且 `aria-expanded` 仍为 true，再按一次才到下一顶层菜单。键盘用户的
+  菜单状态和焦点位置不一致。
+- 在 `mp-vue/src/layout/index.vue` 的 `handleTopNavKeydown` 弹出分支新增
+  `Tab` 分支：找到当前 `aria-expanded=true` 的 opener，`preventDefault()` 后
+  click 标题关闭子菜单，按 `event.shiftKey ? -1 : 1` 选择相邻顶层菜单并
+  `await nextTick(); next?.focus()`。`scripts/test-workflow-form-schema.mjs`
+  新增 `topNavPopupSource` 源码断言。
+- host Chrome 9364 实测：聚焦「系统管理」按 Enter → 用户管理(inPopup)；
+  Tab → 系统监控, 系统管理 aria-expanded=false，可见 popup 项 0；
+  Shift+Tab 回系统管理；再 Enter → 子菜单，Shift+Tab → 首页，expanded=false。
+  `exceptions=[]`、`httpFailures=[]`。截图：
+  `screenshots/form-studio-194-topnav-tab-out.png`。
+- `test:workflow-forms`、route 19、test:web-performance、build 5.34s
+  （入口 `assets/index.arGQIIrr.js`）通过。已 ci-local 通过、重建镜像并
+  rollout（pod `micro-frontend-7b548ffd46-b9l9l`，18080 入口同上）；kind
+  复验 Enter→子菜单、Tab→系统监控且 expanded=false、Shift+Tab 回系统管理、
+  再次 Enter/Shift+Tab→首页；`exceptions=[]`、`httpFailures=[]`。
+  截图：`screenshots/form-studio-194-topnav-tab-out-k8s.png`。
+
+## 第 193 轮（主导航子菜单修正 Element Plus 误生成的 ariahaspopup）
+
+- DOM 审计发现主导航两个 `.el-sub-menu` 的 `<li role="menuitem">` 上实际挂着
+  `ariahaspopup="true"`（少一个连字符），没有标准的 `aria-haspopup`。来源是
+  `element-plus/es/components/menu/src/sub-menu.mjs` 用 `ariaHaspopup: true`
+  渲染，HTML 会把它小写成无效属性；`aria-expanded` 则被 Vue 正常处理。
+- 在 `mp-vue/src/layout/index.vue` 的 `syncTopMenuA11y` 中同时修正：遍历
+  `.top-nav .el-sub-menu`，发现 `ariahaspopup` 时写入
+  `aria-haspopup="menu"` 并删除旧属性。MutationObserver 会继续覆盖 Element Plus
+  后续重渲染造成的回退。`mp-vue/scripts/test-workflow-form-schema.mjs` 加 3 条
+  源码断言。
+- 验证（host Chrome 9363）：`attrs` 现在为
+  `[..., aria-expanded, tabindex, aria-haspopup]`，`aria-haspopup=menu`，
+  `document.querySelectorAll('[ariahaspopup]').length === 0`；聚焦
+  `.top-nav .el-sub-menu` 后 Enter 进入「用户管理」，`aria-expanded=true`；
+  ArrowDown 留在子菜单，Escape 回到 opener 且 `aria-expanded=false`。
+  `test:workflow-forms`、`test:route-permissions`(19)、
+  `test:web-performance`、build 5.18s（入口 `assets/index.BMzqruae.js`）通过。
+  截图：`screenshots/form-studio-193-aria-haspopup.png`。
+- 尚未处理：从弹出子菜单项按 Tab，Chromium 会先回到 opener 并保持展开，
+  第二次 Tab 才到下一个顶层菜单；这是以前轮次留下的 Element Plus 原生 Tab
+  顺序行为，本轮只记录，不算作已修复。
+- 已 ci-local 通过、重建镜像并 rollout（pod `micro-frontend-54b794fdc-h4glt`，
+  18080 入口 `assets/index.BMzqruae.js`）；kind 上复验两个子菜单
+  `aria-haspopup="menu"`、没有 `ariahaspopup`，Enter→用户管理、
+  Escape→opener 且 expanded=false；`exceptions=[]`、`httpFailures=[]`。
+  截图：`screenshots/form-studio-193-aria-haspopup-k8s.png`。
+
+## 第 192 轮（Form Studio 自定义文本按钮/拖动柄达到 24px 最小可点击尺寸）
+
+- 用 DOM 尺寸审计 `button,a[href],input,textarea,select,[role=button],[tabindex=0]`：
+  自定义 `.text-button`（从表单库打开/示例/清空）实测高 21px；每张字段卡的
+  `.drag-handle` 只有 20×24px，均小于 WCAG 2.2 SC 2.5.8 的 24px 目标。
+- 修改 `mp-vue/src/views/tool/build/index.vue`：`.text-button` 改
+  `display: inline-flex; align-items: center; min-height: 24px; padding: 2px 2px;`；
+  `.drag-handle` 由 left:10/width:20 改为 left:8/width:24（中心位置不变），
+  高度仍 24。`test-workflow-form-schema.mjs` 增加源码契约断言。
+- `test:workflow-forms`、`test:route-permissions`(19)、
+  `test:web-performance`、build 5.13s（入口 `assets/index.O2q1O1hd.js`）通过。
+- host 3001 重新量测：3 个 `.text-button` 和 8 个 `.drag-handle` 从
+  `<24px` 列表中消失，按钮至少 24px 高、拖动柄 24×24；截图
+  `screenshots/form-studio-192-target-size.png`。仍存在 Element Plus 内部
+  数字输入 spin 按钮（32×15）及内层 input（外层 wrapper 32px）的测量项，
+  未在本轮改动。
+- ci-local 通过、重建镜像并 rollout（pod `micro-frontend-9b777788d-fpmnv`，
+  18080 入口 `assets/index.O2q1O1hd.js`）；18080 DOM-only 复测：
+  `.text-button` 76/28/28 ×24，9 个 `.drag-handle` 24×24，
+  `K8S_SMALL_TARGETS` 中已无它们；`exceptions=[]`、`httpFailures=[]`。
+  截图 `screenshots/form-studio-192-target-size-k8s.png`。
+
+## 第 191 轮（未过滤时在结果卡按 Esc 也回到搜索框）
+
+- 延续 188/190 轮键盘审计：组件库没有输入查询时，唯一的 `.palette-card`
+  仍然是 list 的 tab stop；但 `handlePaletteCardKeydown` 的 Escape 分支
+  以 `paletteQuery.value` 为条件，按 Esc 没反应，焦点留在结果卡。
+- 修改 `mp-vue/src/views/tool/build/index.vue`：结果卡上的 Escape 不再要求
+  有查询值，先 preventDefault/stopPropagation，清空 `paletteQuery` 和
+  `paletteActiveType`，nextTick 聚焦 `.palette-search input`。过滤时的行为
+  不变，仍只清空筛选。
+- `test-workflow-form-schema.mjs` 更新断言；`test:workflow-forms`、
+  `test:route-permissions`(19)、`test:web-performance`、build 5.18s
+  （入口 `assets/index.BuzpRJci.js`）通过。
+- host Chrome 9361 基线：query='' 时聚焦 palette 结果卡（type=input）后按
+  Esc，activeIsSearch=false、activeIsCard=true；修复后 activeIsSearch=true、
+  query=''、tabbable=1。截图：
+  `screenshots/form-studio-191-unfiltered-escape-after.png`。
+- ci-local 通过、重建镜像并 rollout（pod `micro-frontend-865444c594-fhjrl`，
+  18080 入口 `assets/index.BuzpRJci.js`）；kind 生产构建 DOM-only 复验：
+  query='' 时聚焦 palette 结果卡按 Esc，焦点回到搜索框、query=''、cards=69；
+  `exceptions=[]`、`httpFailures=[]`。截图带 `-k8s`。
+
+## 第 190 轮（Tab 聚焦字段卡即选中，快捷键作用于当前字段）
+
+- 键盘复审发现：`.field-card` 只有 click、Enter、Space 会调用
+  `selectComponent(element)`，仅 Tab 聚焦卡时不会更新 `selectedId`。
+  基线实测：当前选中「姓名」，用 Tab/聚焦方式到「到访部门」后
+  activeElement=该卡但 `selectedId` 仍是「姓名」，按 Ctrl+D 复制出的也是
+  姓名而不是当前聚焦的到访部门。
+- 修复：给字段卡加 `@focus="selectComponent(element)"`，聚焦即在
+  invalid tree JSON 的现有 guard 允许时同步 `selectedId`；之后
+  Ctrl+D/Delete、检查器、上下移动都作用于当前聚焦字段。
+- `test-workflow-form-schema.mjs` 加断言 `@focus="selectComponent(element)"`。
+  `test:workflow-forms`、`test:route-permissions`(19)、`test:web-performance`、
+  build 5.23s（入口 `assets/index.CGca_bwJ.js`）通过。
+- host Chrome 9360 实测：聚焦「到访部门」后 selectedId 跟随、
+  aria-label 含「已选中」且 activeIsSelected=true；Ctrl+D 后 labels 出现
+  两个「到访部门」（原姓名仍 1 个），count 10。截图：
+  `screenshots/form-studio-190-focus-selects.png`。
+- kind 生产 18080（DOM-only，pod `micro-frontend-656947456-rf2rq`，入口
+  `assets/index.CGca_bwJ.js`）同样验证：聚焦到访部门后 `.field-card.selected`
+  同步，Ctrl+D 后 count=10，到访部门变 2 个而姓名仍 1 个；
+  `exceptions=[]`、`httpFailures=[]`。截图带 `-k8s`。
+
+## 第 189 轮（快捷键说明与搜索框提示同步 Esc 返回搜索）
+
+- 第 188 轮让组件库过滤结果卡上的 Esc 可以清空过滤并回到搜索框，但搜索框
+  title 仍写「Esc 清空」，快捷键帮助仍写「搜索框清空筛选」；本次将
+  `mp-vue/src/views/tool/build/index.vue` 的搜索框 title 改为
+  「搜索组件（Ctrl/⌘ + K 或 /，↓ 进入结果，Esc 返回搜索）」，快捷键
+  面板对应行改为「清空组件搜索 / 在搜索框或结果卡按 Esc」，让新键盘路径
+  在界面提示中可发现。
+- `mp-vue/scripts/test-workflow-form-schema.mjs` 增加文案契约断言；
+  `test:workflow-forms`、`test:route-permissions`(19)、
+  `test:web-performance` 与 build 5.14s（入口 `assets/index.BTyNo3x5.js`）
+  通过。
+- host Chrome 9359 实测：搜索框 title 含「↓ 进入结果，Esc 返回搜索」；
+  按 `?` 打开快捷键面板，8 行快捷键，含「清空组件搜索」及
+  「在搜索框或结果卡按 Esc」。截图：
+  `screenshots/form-studio-189-shortcut-help-copy.png`。
+- ci-local 通过、重建镜像并 rollout（pod `micro-frontend-855d4c7b-rhdsg`，
+  18080 入口 `assets/index.BTyNo3x5.js`）；kind 生产构建上同样验证
+  搜索框 title、快捷键面板 8 行与「清空组件搜索」文案；
+  `exceptions=[]`、`httpFailures=[]`。另存 `-k8s.png` 截图。
+
+## 第 188 轮（过滤结果卡按 Esc 回到搜索框）
+
+- 188 轮键盘流程审计：组件库过滤后，ArrowDown/Up/Home/End 能在结果卡间
+  移动焦点，但 Escape 只在搜索输入框上处理；焦点在结果卡时按 Esc 不清空
+  过滤、也不回搜索框。`handlePaletteCardKeydown(event, type)` 现在先处理
+  `event.key === 'Escape' && paletteQuery.value`：preventDefault +
+  stopPropagation，清空 `paletteQuery`、`paletteActiveType=null`，并
+  `nextTick(() => paletteSearchInput.value?.focus())` 返回搜索框。
+- `test-workflow-form-schema.mjs` 新增源码断言；`test:workflow-forms`、
+  `test:route-permissions`(19)、`test:web-performance`、build 5.13s
+  （入口 `assets/index.wq58dJ86.js`）通过。
+- host 3001 Chrome 9357 实测（`/tmp/dsh-round188-palette-card-escape-smoke.mjs`）：
+  输入 `日期` 后 cards=5，ArrowDown 后 activeElement=BUTTON
+  `.palette-card` 且 data-palette-type=date、输入值仍为 日期；按 Esc 后
+  query 为空、cards=69、activeElement 回到 `.palette-search input`。
+  `exceptions=[]`、httpFailures=[]。截图：
+  `screenshots/form-studio-188-card-focused.png`、
+  `screenshots/form-studio-188-escape-back-to-search.png`。
+- 已 ci-local 通过、重建镜像并 rollout（pod `micro-frontend-6489d7fc75-tww5b`，
+  18080 入口 `assets/index.wq58dJ86.js`）；18080 生产构建上同样验证
+  filtered cards=5 → ArrowDown active card(date) → Escape 后 query 为空、
+  cards=69、焦点回搜索框。`exceptions=[]`、httpFailures=[]。截图带 `-k8s`。
+
+## 第 187 轮（再次实测空闲预取仍不值；哈希资源加 immutable）
+
+- 第 186 轮 shorten fade 后用户继续问“快 100 倍”，又验证了一次“dashboard
+  空闲预热 Form Studio”的上限：router 加共享 `loadFormStudio` loader 与
+  `router.afterEach` + `requestIdleCallback`，增加性能契约断言。等待
+  FieldControl 等全部 chunk 加载完（afterDash 1608ms）后切表单页，
+  fromStart 126ms，对比无预取的 143ms 只快约 12%；dashboard 冷启动
+  resources 40→71、transfer 452,073B→714,731B（多 25 个 chunk）。
+  后续切换中位 72–85ms 与无预取 72–81ms 基本一样。结论：**额外大范围
+  下载不值**，回退 router/test（生产入口回到 `assets/index.sMdsG-Re.js`），
+  重建并再次 rollout。
+- 保留的改动：在 `deploy/k8s/nginx.conf` 与
+  `deploy/nginx/micro-platform.conf` 的 `/assets/` 缓存在 `expires 1y`
+  外增加 `add_header Cache-Control "public, immutable" always;`。
+  `test:web-performance` 新增 immutable 断言；两个 server-block 配置经
+  nginx:1.27-alpine `nginx -t`（包在 events/http wrapper）通过。
+  `npm run test:web-performance` / route-permissions(19) /
+  workflow-forms 通过，`ci-local --skip-build --release v0.15.0` 通过；
+  rebuild 镜像 + kind rollout 后 18080 200。curl -I 返回
+  `Cache-Control: max-age=31536000`、`Cache-Control: public, immutable`、
+  `Vary: Accept-Encoding`、`Expires`。普通刷新 (非 ignoreCache) 反复测量：
+  94→85ms、resources 41（36 from cache）、transfer 2189→2005B，变化微小。
+
+## 第 186 轮（去掉路由切换的 300ms 空等）
+
+- 接 185 轮的实测：Form Studio 首次从 dashboard 切换约 427ms，其中 CPU
+  大部分 time 是 idle，但路由 `<transition name="fade" mode="out-in">`
+  的 `.fade-enter-active/.fade-leave-active` 固定 `transition: ... 0.3s`，
+  out-in 必须先等旧页淡出 0.3s，才挂载 Form Studio。`tabs-fade` 的 0.3s
+  是标签页自身动画，未动。
+- `mp-vue/src/layout/index.vue` 的路由 fade 改为
+  `.fade-enter-active { transition: opacity 0.08s ease-out; }`、
+  `.fade-leave-active { transition: opacity 0.05s ease-in; }`，去掉
+  transform；新增 `@media (prefers-reduced-motion: reduce)` 下两段
+  transition `none`。`mp-vue/scripts/test-web-performance.mjs` 增加
+  “不能再出现 300ms 路由 transition、必须有 reduced-motion”断言。
+- `npm run test:workflow-forms`、`test:route-permissions`（19）、
+  `test:web-performance`、`npm run build`（5.17s，入口
+  `assets/index.sMdsG-Re.js`，Form Studio 路由 chunk 为
+  `assets/index.DRDLkFNS.js`）通过。host 3001 Chrome 9355 复跑同一
+  `dsh-perf100-baseline.mjs` harness：首次 dashboard→Form Studio `158ms`
+  （before 427ms，约 2.7x 快），同页连续 5 次：`77/82/83/72/74ms`
+  （median 77ms）。仍不是 100x；这次砍掉的是此前隐藏在 out-in 过渡里的
+  固定等待，根因证据与用户报告一致。
+- 已重建镜像并 rollout 到 pod `micro-frontend-6f67fb94f-fb9wc`（18080
+  入口 `assets/index.sMdsG-Re.js`）；同一生产 harness 实测首次切换
+  `fromStart=143ms`（185 轮 427ms，约 3.0x 快），hard reload FCP 132ms
+  （185轮 172ms）、transfer 516,396B 持平；页面连续 5 次切换
+  `98/99/80/81/72ms`（median 81ms）。`npm run test:route-permissions`
+  等契约与 `scripts/ci-local.sh --skip-build --release v0.15.0` 通过。
+
+## 第 185 轮（生产前端传输压缩与静态资源缓存）
+
+- 用户要求「让这个快100倍」。先在 18080 生产构建（Chrome 9354，清缓存）
+  实测基线：硬刷新 Form Studio 63 个请求，transfer 1,643,950B、
+  decoded 1,625,050B，FCP 144ms；从 dashboard 首次导航到 Form Studio 约
+  427ms；dashboard 冷启动 40 个请求 transfer 1,366,928B、FCP 76ms。
+- 发现 `deploy/k8s/nginx.conf` 与 `deploy/nginx/micro-platform.conf`
+  都没开 gzip，也没有给带内容哈希的 `/assets/` 缓存头。两份配置均新增
+  `gzip on/gzip_vary on/gzip_proxied any/gzip_comp_level 6/gzip_min_length 1024`
+  及 JS/CSS/JSON/SVG gzip_types；`location /assets/ { expires 1y; }`
+  让当前 hash 文件名产生 `Cache-Control: max-age=31536000`（没有覆盖
+  server 级安全响应头）。`docker run --add-host micro-system:127.0.0.1
+  ... nginx -t` 语法通过（首次因 docker 内不能解析 upstream 失败），
+  `DOCKER_CONFIG=/tmp/dsh-docker-config SKIP_FRONTEND_BUILD=1
+  bash deploy/k8s/build-images.sh` + kind rollout 后，curl 返回
+  `Content-Encoding: gzip`、`Vary: Accept-Encoding`、`Cache-Control:
+  max-age=31536000`、Expires。入口仍为 `assets/index.bkibnBeU.js`。
+- 复测（同一生产脚本、缓存禁用）：硬刷新 transfer 516,334B（约为原来
+  1/3.18）、decoded 1,625,050，63 个资源；dashboard 冷启动
+  452,011B（约 1/3.02）。但端到端 FCP 172ms、SPA 416–427ms，**并未
+  快 100 倍，甚至本地首屏时间基本持平**——主要变轻的是网络字节数；
+  gzip 的解压/分片请求开销在 localhost 可见。
+- 尝试过在 dashboard 空闲后 prefetch Form Studio 的 26 个 chunk：两处
+  `router.afterEach/requestIdleCallback`，并改共享 lazy loader、加
+  test:web-performance 断言。提前加载后 SPA 转场约 349ms（rAF 计时，
+  基线 426ms，约快 18%），但有额外 26 个资源请求，且不达目标；**已
+  全部回退**，最终部署是无 prefetch 的 gzip-only 版本。无证据证明
+  100x 可达，不应宣称达成；若继续需优化 Studio 首次 mount（约 314ms
+  MutationObserver，CPU profile 大多 idle，需更细 trace）或做缓存/
+  pre-render 架构改造。
+- 测试：`npm run test:web-performance`（新增断言：两份 nginx 有 gzip
+  与 /assets/ expires）、`test:workflow-forms`、`test:route-permissions`、
+  `npm run build`（5.46s 入口 `assets/index.bkibnBeU.js`）全部通过。
+  nginx 配置检查和 18080 curl header 已验证，kind 200。待跑最终
+  `scripts/ci-local.sh --skip-build --release v0.15.0`、清理 Chrome 9354
+  (job bash-989190202fda4dbf，profile `/tmp/dsh-chrome-perf100`)，然后
+  最终回复（诚实说明 3.18x 传输提升、100x 未达）。
+
+## 第 184 轮（顶部主导航键盘可达，子菜单方向键与 Esc 可用）
+
+- 390×844 审计发现顶部导航虽然已有名称，但 Element Plus 在 183 轮的溢出处理
+  之后把主菜单项 `tabIndex` 设为 -1；菜单是 hover 触发，键盘 Enter 也无法
+  展开子菜单。`syncTopMenuA11y()` 现在也把主菜单项设为 `tabIndex=0`，顶部
+  `el-menu` 改用 `menu-trigger="click"`，并新增 `handleTopNavKeydown`：
+  主菜单 ArrowLeft/Right、Home/End 移动；Enter/Space 激活；子菜单
+  ArrowUp/Down、Home/End、Enter/Space、Esc 都有处理，Esc 关闭并把焦点还给
+  展开它的顶级菜单项（绑定在 document 上，onBeforeUnmount 解绑）。
+- 注意 Element Plus 的 horizontal 菜单自己会在 Escape 时只改变焦点、不收起
+  popup，并在冒泡阶段提前 `preventDefault`；我们最初在冒泡阶段注册导致 handler
+  被 defaultPrevented 短路。最终用 capture phase 监听，实测 Esc 后
+  `.el-sub-menu[aria-expanded]` 从 true→false、1000ms 后可见 popup 从 1→0，
+  焦点回到「系统管理」。
+- 焦点环：Element Plus 的 `.el-menu--horizontal .el-menu-item:not(.is-disabled):focus`
+  会 `outline:none` 覆盖普通规则；顶部 rule 加可见 outline，popup 的 teleported
+  `.el-menu--popup .el-menu-item:focus-visible` 规则加 `!important`（并放在
+  scoped 样式内用 `:global`，因为 popup 被 teleport 到 body 之外）。
+- 契约测试锁定 capture listener、popup focus-visible 规则、menu-trigger、
+  arrow/Enter keys；`test:workflow-forms`、19 条 route permission、web-performance
+  通过；build 5.92 秒，入口 `assets/index.bkibnBeU.js`。
+- host Chrome 9353（390×844）实测：3 个顶级菜单项 tabIndex=0；
+  Tab 到「首页」有可见 outline；ArrowRight→「系统管理」；Enter 进入子菜单
+  焦点到「用户管理」且子菜单可见；ArrowDown→角色管理、End→任务管理、
+  Home→用户管理、ArrowRight→角色管理；Esc→焦点回系统管理、菜单关闭。
+  `exceptions=[]`、`httpFailures=[]`。截图：
+  `screenshots/form-studio-184-topnav-keyboard-focus.png`、
+  `screenshots/form-studio-184-topnav-keyboard-submenu.png`、
+  `screenshots/form-studio-184-topnav-keyboard-escape-closed.png`。
+- 已重建 kind 前端镜像并 rollout（pod `micro-frontend-74dd6bd685-lbbhl`，18080
+  入口 `assets/index.bkibnBeU.js`）；18080 生产构建 390×844 独立复验：
+  3 个顶级菜单 tabIndex=0，Tab 可到「首页」，ArrowRight→系统管理，
+  Enter 子菜单可打开且焦点/焦点环落到「用户管理」，ArrowDown/End/Home
+  正常，Esc 后 aria-expanded=false、可见 popup=0、焦点回系统管理。
+  `exceptions=[]`、`httpFailures=[]`。K8s 截图：
+  `screenshots/form-studio-184-topnav-keyboard-submenu-k8s.png`、
+  `screenshots/form-studio-184-topnav-keyboard-escape-closed-k8s.png`。
+
+## 第 183 轮（窄屏主导航换到第二行，补上溢出菜单名称）
+
+- 390×844 移动端 axe（第 182 轮后首次）报出 2 个 violations：
+  `aria-command-name`：Element Plus 横向菜单自动插入的 `.el-sub-menu__hide-arrow`
+  `role=menuitem` 只有一个 MoreFilled 图标，没有无障碍名称；
+  `scrollable-region-focusable`：`ul[role=menubar]` 被挤到 0 宽（`scrollWidth=64`），
+  横向滚动区没有键盘入口。根因是 390 宽时 `.top-nav-left` 只剩 32px，
+  `overflow:hidden` 把主导航裁没了；桌面 1440px 显示正常。
+- 同时发现 `mp-vue/src/layout/index.vue` 的 `<style>` 在 `page-loading` 规则
+  **之前** 就关闭，后续 `.page-loading`、`@keyframes spin` 长期是死 CSS；
+  已把 `</style>` 移到真正 EOF，并恢复 `page-loading` 的遮罩与 spin 动画。
+- `layout/index.vue` 增加 `@media (max-width: 1023px)`：`.top-nav` `flex-wrap: wrap`，
+  `.top-nav-left` `order:2 / flex-basis:100%`，隐藏 logo，水平菜单占满 366px；
+  菜单项/子菜单高度 44px，`.top-nav-right` 留第一行并 `margin-left:auto`。
+  新增 `syncTopMenuA11y()` + `MutationObserver`（观察布局容器 childList/subtree 与
+  class 变化）给自动生成的溢出菜单设置 `aria-label="更多导航菜单"`，并在
+  `onBeforeUnmount` 断开；`@media` 与 `page-loading` 一起由契约测试锁定样式闭合位置。
+- `test-workflow-forms` / route(19) / web-performance 通过；build 5.75s，入口
+  `assets/index.B9aE7PXv.js`，编译 CSS 同时包含 `max-width:1023px` 和 `page-loading`。
+- host Chrome 9352 390×844 实测：导航高 89，菜单 x=12→378 w=366，
+  `menuSW=menuCW=366`，`hideArrow` aria-label=`更多导航菜单`；axe violations 2→0
+  （incomplete aria-valid-attr-value4、color-contrast27）；`exceptions=[]`、
+  `httpFailures=[]`。resize 1440 后菜单恢复 4 个完整子项、无 hide-arrow；
+  再回 390 后 `更多导航菜单` 仍被重新设置。截图
+  `screenshots/form-studio-183-mobile-main.png`、`form-studio-183-mobile-nav-regions.png`。
+- 已重建并 rollout（入口 `assets/index.B9aE7PXv.js`，pod
+  `micro-frontend-74dff4645-bl4n4`）；18080 生产构建在 390×844 独立复验：
+  导航高 89、menu 366、`hideName=更多导航菜单`，axe violations=[]、
+  `exceptions=[]`、`httpFailures=[]`。K8s 截图
+  `screenshots/form-studio-183-mobile-main-k8s.png`（注：incomplete 的
+  color-contrast 数因内容高度不同为 20，不是 violations）。
+
+## 第 182 轮（Form Studio 五个弹窗适配 390px 手机窄屏）
+
+- 问题：Element Plus `.el-dialog` 只有 `width: var(--el-dialog-width)`，没有
+  `max-width`。在 390×844 视口打开 560px 快捷键对话框时，右侧溢出 170px，
+  x=0 → right=560，只有关闭按钮位于 x512-560（屏幕外，无法点击）。
+  `preview-data-dialog`、`preview-dialog`、`library-dialog` 与
+  `library-list-dialog` 同样可能超出窄屏。
+- 修复：`index.vue` 给表单库列表 dialog 新增 `library-list-dialog` 类，并添加
+  `:global(.preview-dialog), :global(.preview-data-dialog),
+  :global(.shortcut-help-dialog), :global(.library-dialog),
+  :global(.library-list-dialog) { max-width: calc(100vw - 24px); }`；
+  `.shortcut-row dt` 加 `flex: 0 0 auto; white-space: nowrap`，避免 390px
+  下「重做」被拆成两行。契约测试锁定五类弹窗 max-width 与不换行规则。
+- 复验：Chrome 9351 在 `Emulation.setDeviceMetricsOverride` 390×844
+  `deviceScaleFactor:2` 下逐个打开五个 dialog，`getBoundingClientRect()`
+  全部 x=12/width=366/right=378/vw=390/doc scrollWidth=390，关闭按钮均在屏内
+  （closeIn=true），overflow=false；快捷键 8 个 `dt` 行高均 18px
+  white-space=nowrap。`npm run test:workflow-forms`、route(19)、
+  web-performance、`npm run build` 5.99s（入口 `assets/index.D15kz-d1.js`）
+  通过。截图：`screenshots/form-studio-182-shortcut-mobile.png`、
+  `form-studio-182-preview-mobile.png`、`form-studio-182-preview-data-mobile.png`、
+  `form-studio-182-library-save-mobile.png`、`form-studio-182-library-list-mobile.png`；
+  修复前：`form-studio-182-mobile-dialog-overflow.png`。
+- 已构建前端镜像并 rollout（pod `micro-frontend-97f76585c-ckx82`，18080 入口
+  `assets/index.D15kz-d1.js`）。18080 生产构建在 390×844 下真实操作 5 个
+  dialog：快捷键/预览/数据预览（导入单字段、填写并提交）/存入表单库/从表单库
+  打开均 x=12、width=366、right=378、docScrollWidth=390、关闭按钮在屏内；
+  同时 axe violations=[]、exceptions=[]、httpFailures=[]。
+  截图：`form-studio-182-*-mobile-k8s.png`。
+
+## 第 181 轮（Form Studio 快捷键帮助：按 ? 或点「快捷键」随时查看）
+
+- 新增 `<button class="shortcut-help-button" aria-label="查看键盘快捷键"
+  aria-keyshortcuts="?">快捷键</button>` 与
+  `<el-dialog class="shortcut-help-dialog" title="Form Studio 快捷键">`：
+  8 行快捷键速查（搜索组件、撤销、重做、保存草稿、复制所选字段、删除所选
+  字段、组件库 ↑↓/Enter、搜索框 Esc），并注明输入框内不抢按键。
+  `handleStudioShortcut` 在既有 `isBlockingOverlayOpen()` guard 后增加
+  `event.key === '?'` 分支（`isEditableTarget` 直接 return）；
+  `openShortcutHelp()` / `restoreShortcutHelpFocus()` 记录并在关闭后恢复
+  触发元素焦点（空时回退到 `focusFieldCard(selectedId)`），依赖既有
+  `@closed` 触发。
+- 合同：`test-workflow-form-schema.mjs` 增加 `?`/`aria-keyshortcuts`、
+  `shortcut-list` 行、按钮、dialog、输入盒守卫、焦点恢复函数断言。
+  `test:workflow-forms`、route(19)、`test:web-performance`、`npm run build`
+  6.05s 通过（入口 `assets/index.31Q6p1eR.js`）。
+- host Chrome 9350 实测：焦点字段卡按 `?` 打开，8 行、焦点在 dialog 内部、
+  `axe.run` violations=[]；Esc 后 `shortcutHelpVisible=false`，焦点回字段卡；
+  点击按钮打开再 Esc，焦点回按钮；在 `.form-title-input` 输入 `?` 不打开
+  帮助（value 正常写入）。`exceptions=[]`、`httpFailures=[]`。截图
+  `screenshots/form-studio-181-shortcut-help.png`。
+- 重要测试法：Chrome headless 对 CDP `Input.dispatchKeyEvent` 的真实 `?`
+  会打开 `chrome://settings/help` 新标签并让工具页 `visibilityState=hidden`，
+  使 Element Plus dialog 的 leave transition/焦点恢复看似坏掉。验证
+  window keydown handler 时改用页面内 `KeyboardEvent`（target=activeElement，
+  bubbles:true）；对 dialog 等过渡 UI，等 fade 完（≥450ms）再做 axe，否则
+  会得到过渡中的 `color-contrast` 假阳性。
+- 已构建并 rollout 前端镜像（pod `micro-frontend-5f95cfc4-xsswz`）；18080
+  入口为 `assets/index.31Q6p1eR.js`，3001/8082/18080 均 200。在 18080
+  生产构建 DOM-only 复验：`?` 打开 8 行帮助、焦点在 dialog 内、axe
+  violations=[]；Esc 后 dialog 消失且焦点回字段卡；点击按钮开/关后焦点
+  回按钮；标题输入框内输入 `?` 不打开帮助。`exceptions=[]`、`httpFailures=[]`。
+  截图 `screenshots/form-studio-181-shortcut-help-k8s.png`。
+
+## 第 180 轮（表单库搜索按 Esc 清空筛选，再按 Esc 关闭弹窗）
+
+- 承接第 179 轮组件库搜索的 Esc 清空体验：表单库「从表单库打开」弹窗的
+  搜索框原来输入「回访」后按 Esc 会直接关闭整个弹窗，丢失当前搜索上下文，
+  想清空筛选只能手动全选删除。
+- 新增 `handleLibrarySearchKeydown(event)` 并绑到 `el-input @keydown`：
+  仅在 `event.key === 'Escape' && librarySearch.value` 时
+  `preventDefault()`/`stopPropagation()`、清空 `librarySearch`，`nextTick`
+  后把焦点保留在 `librarySearchInput`；搜索为空时不拦截 Esc，Element Plus
+  仍按原行为关闭弹窗。输入框新增 `title="搜索表单库（Esc 清空）"` 提示。
+- 合同与测试：`test-workflow-form-schema.mjs` 新增源码断言（`@keydown`
+  绑定、Escape 分支必须同时 preventDefault/stopPropagation、清空 query、
+  重聚焦输入框、空 query 不拦截）；`npm run test:workflow-forms`、
+  `test:route-permissions`(19)、`test:web-performance`、`npm run build`
+  （入口 `assets/index.BO1gy7fh.js`）通过。
+- host Chrome 9349 实测（临时插入两条 form_definition 数据）：打开
+  「从表单库打开」列表 2 条；搜索「回访」→ 1/2 条；第 1 次 Esc →
+  输入空、恢复 2/2 条、焦点仍在搜索框、弹窗保持打开；第 2 次 Esc →
+  `libraryListVisible=false` 关闭。`exceptions=[]`、`httpFailures=[]`。
+  截图：`screenshots/form-studio-180-library-filtered.png`、
+  `screenshots/form-studio-180-library-escape-clears.png`。
+  该次 smoke 使用的 `qa_library_180_visit`、`qa_library_180_equip` 临时
+  表单定义记录须在收尾时删除。
+- 已重建并 rollout kind 前端（pod `micro-frontend-5857d6648-zgnst`，
+  入口 `assets/index.BO1gy7fh.js`）。18080 生产构建复验：库内 2 条，
+  搜「回访」剩 1 条；Esc 清空后回到 2/2、焦点仍在搜索框；第二次 Esc
+  关闭弹窗（确认可见 dialog 消失）；`axe violations=[]`、`exceptions=[]`、
+  `httpFailures=[]`。
+  截图：`screenshots/form-studio-180-library-filtered-k8s.png`、
+  `screenshots/form-studio-180-library-escape-clears-k8s.png`。
+- 收尾：host 与 kind 的 4 条 `qa_library_180%` 临时表单定义记录已删除，
+  两库该前缀计数均归零；host/kind 服务保持 200。
+
+## 第 179 轮（组件库搜索按 Esc 清空筛选并保持焦点）
+
+- 问题：组件库搜索框支持 `/` 或 Ctrl/⌘+K 打开，也支持方向键切换结果，
+  但输入筛选词后按 Esc 没有反应；用户想恢复全部 69 个组件必须全选删除
+  或点清除按钮，搜索的键盘闭环不完整。
+- 修改：`handlePaletteSearchKeydown` 新增
+  `event.key === 'Escape' && paletteQuery.value` 分支，
+  `preventDefault()` 后清空 `paletteQuery`、重置 `paletteActiveType`，
+  并在 `nextTick` 把焦点保持在搜索框。输入框 `title` 文案同步补充
+  「Esc 清空」提示。
+- 契约：`test-workflow-form-schema.mjs` 新增对 Escape 清空分支、重置筛选
+  类型和输入框保持聚焦相关代码的断言；`npm run test:workflow-forms`、
+  `test:route-permissions`(19)、`test:web-performance` 通过；
+  `npm run build`（5.91s，入口 `assets/index.CX6itfmC.js`）通过。
+- host Chrome 9348 实测（`/tmp/dsh-round179-escape-search-smoke.mjs`）：
+  输入「日期」→ 5 个组件、`找到 5 个组件`、焦点在搜索输入；发送 Esc →
+  搜索值清空、69 个组件全量恢复、焦点仍在搜索框，随后可继续用 ArrowDown
+  等导航。`exceptions=[]`、`httpFailures=[]`。
+  截图：`screenshots/form-studio-179-search-filtered.png`、
+  `screenshots/form-studio-179-escape-clears.png`。
+- 已重建并 rollout kind 前端（pod `micro-frontend-7dcc5cb666-jlbxz`，
+  入口 `assets/index.CX6itfmC.js`）。18080 生产构建复验：筛选 5 个组件后
+  按 Esc，值清空、69 个组件恢复、焦点仍在搜索框；`axe violations=[]`、
+  `exceptions=[]`、`httpFailures=[]`。
+  截图：`screenshots/form-studio-179-search-filtered-k8s.png`、
+  `screenshots/form-studio-179-escape-clears-k8s.png`。
+
+## 第 178 轮（空画布载入示例不再多弹确认）
+
+- 问题：`loadSample()` 无论画布是否有内容都直接 `ElMessageBox.confirm`
+  「将当前画布替换为示例表单」。刚通过「清空」确认把画布清空后，再点
+  「示例」仍会再次弹确认——此时没有任何字段可丢失，多一步确认反而打断
+  常见操作。JSON 导入和从表单库载入已复用 `confirmCanvasReplacement()`
+  的“空画布直接执行”逻辑，示例入口没有复用。
+- 修改：`mp-vue/src/views/tool/build/index.vue` 的 `loadSample()` 在
+  `confirmFirst` 为真时调用
+  `confirmCanvasReplacement('将当前画布替换为示例表单，确定吗？', '载入示例', '载入示例', apply)`。
+  非空画布仍会确认；画布为空时直接载入示例；首次初始化
+  `loadSample(false)` 的行为不变。
+- 契约：`test-workflow-form-schema.mjs` 新增 `sampleSection` 使用共享
+  helper 的断言；`customClass: 'form-studio-confirm'` 的静态匹配数从 4
+  改为 3（loadSample 不再直接构造确认框；其它三处及
+  `confirmCanvasReplacement` 内的一处仍用同一个 class/对比度样式）。
+  `npm run test:workflow-forms`、route permission、web-performance 通过；
+  `npm run build`（6.06s，入口 `assets/index.jWUauJlu.js`）通过。
+- host Chrome 9347 实测（`/tmp/dsh-round178-empty-sample-smoke.mjs`）：
+  真实点击「清空」并确认后字段 0；再点「示例」字段回到 9 且无可见
+  `el-message-box`（不经确认）；画布非空时再点「示例」仍弹「载入示例」
+  确认框，点取消保留 9 字段。`browserErrors=[]`、`badResponses=[]`。
+  截图：`screenshots/form-studio-178-empty-to-sample.png`。
+- 已重建并 rollout kind 前端（pod `micro-frontend-bb8b947d4-sdq6q`，
+  入口 `assets/index.jWUauJlu.js`）；18080 生产构建同样完成
+  清空→示例没有确认、非空→示例仍确认的 DOM smoke，
+  `axe violations=[]`、`exceptions=[]`、`httpFailures=[]`。
+  截图：`screenshots/form-studio-178-empty-to-sample-k8s.png`。
+
+## 第 177 轮（确认对话框主按钮对比度：Form Studio 全量 4 处确认框）
+
+- 继续上一轮把 axe 审计扩展到 Form Studio 的确认框：点击
+  「清空」「示例」触发的 `ElMessageBox.confirm` 基线各报
+  `color-contrast:1`，均为 `.el-button--primary > span`（清空/载入示例）
+  #409eff 白底 2.78:1。其余确认入口由 `confirmCanvasReplacement`
+  和 `deleteLibraryForm` 复用同一表单；库内「删除表单」确认框也属此列。
+- 对全部 4 个 `ElMessageBox.confirm` 入口加
+  `customClass: 'form-studio-confirm'`（载入示例、清空画布、画布替换确认、
+  删除表单），并加 `:global(.form-studio-confirm) { --el-color-primary:
+  #0071e3; }`（MessageBox append-to-body，需 :global）。这使确认按钮
+  对比度从 2.78:1 方提升到 4.7:1，不和上一轮 library-dialog 作用域混用。
+- `test-workflow-form-schema.mjs` 新增断言：4 个 `customClass:
+  'form-studio-confirm'` 以及 global CSS rule 存在；
+  `test:workflow-forms`、route 19、web-performance、build（6.12s，入口
+  `assets/index.D-lKfnVH.js`）通过。
+- host Chrome 9346 复验 `/tmp/dsh-round177-confirm-audit.mjs`：
+  clear-confirm/sample-confirm axe violations 都从 1→0；
+  `exceptions=[]`、`httpFailures=[]`。截图
+  `screenshots/form-studio-177-clear-confirm.png`、
+  `screenshots/form-studio-177-sample-confirm.png`。
+- 已重建前端镜像并 rollout（pod `micro-frontend-85cccbfbdf-ln5lg`，入口
+  `assets/index.D-lKfnVH.js`）；18080 生产构建同样跑过清空/示例确认框：
+  axe violations `[]`/`[]`，`exceptions=[]`、`httpFailures=[]`。
+  截图：`screenshots/form-studio-177-clear-confirm-k8s.png`、
+  `screenshots/form-studio-177-sample-confirm-k8s.png`。
+
+## 第 176 轮（Form Studio 对话框 axe 审计与主色对比度修复）
+
+- 新增两个对话框的 axe 审计：`存入表单库`、`从表单库打开`。基线：
+  从表单库打开 violations=[]；存入表单库 dialog 有 `color-contrast:2`：
+  选中的“普通表单”单选项标签与“存入表单库”主按钮 span 都是
+  `#409eff` 对 `#fff`，对比度 **2.78:1**（4.5:1 要求）。
+- 给 `<el-dialog v-model="libraryVisible">` 加 `class="library-dialog"`，
+  并设定 `:global(.library-dialog) { --el-color-primary: #0071e3; }`
+  （Element Plus dialog append-to-body，teleport 根节点没有 scoped data 属性，
+  普通 scoped `.library-dialog` 规则不生效，必须 :global）。`#0071e3`
+  对白色对比度 4.7:1，同时让选中单选文字与主按钮达到 AA。
+- `test-workflow-form-schema.mjs` 新增 `class="library-dialog"` 与
+  `:global(.library-dialog)` primary-color override 断言；
+  `test:workflow-forms`、`test:route-permissions`（19 路由）、
+  `test:web-performance`、`npm run build` 通过（入口
+  `assets/index.BUZUbK55.js`）。
+- host Chrome 9345 复验 `/tmp/dsh-round176-dialog-audit.mjs`：
+  savelibrary `color-contrast` 2→0（`violations=[]`），librarylist
+  `violations=[]`；`exceptions=[]`、`httpFailures=[]`。
+  截图：`screenshots/form-studio-176-save-dialog.png`、
+  `screenshots/form-studio-176-library-dialog.png`。
+- 已重建前端镜像并 rollout（pod `micro-frontend-56b775dc98-q7rcf`，入口
+  `assets/index.BUZUbK55.js`）；18080 生产构建同样跑完两个对话框：
+  savelibrary/librarylist axe `violations=[]`，`exceptions=[]`、
+  `httpFailures=[]`。截图：
+  `screenshots/form-studio-176-save-dialog-k8s.png`、
+  `screenshots/form-studio-176-library-dialog-k8s.png`。
+  宿主机 3001/8082/18080 均 200。
+
+## 第 175 轮（修正 aria-label 错挂：11 个 aria-prohibited-attr 归零）
+
+- 第 174 轮后的 axe incomplete 中，`aria-prohibited-attr` 仍有 11 节点，均为
+  `aria-label` 挂在没有合法 role 的 div 上：编辑历史 `.history-tools`、
+  分页表格的 `.el-pagination`、`.el-transfer`、ElUpload 内层
+  `.el-upload--text`、`.studio-tabs`、`.studio-steps`（后 5 类在画布与预览
+  各一份）。
+- 修复：`index.vue` 的 `.history-tools` 与 FieldControl 的 el-transfer、
+  el-tabs、el-steps 补 `role="group"`；el-pagination 补 `role="group"`
+  （先试过 `navigation`，因画布与预览同名导致 `landmark-unique:1`，
+  已回退）；ElUpload 内层 `.el-upload--text` 在保留真实 `<button>` 名称的
+  同时移除其从 attrs 继承来的 aria-label，外层 `.studio-upload[role=group]`
+  仍有字段名。
+- contract 新增：上述 5 处模板角色/移除内层 aria-label 的源码断言。
+  `test:workflow-forms`、19 条路由权限、test:web-performance 通过，build
+  成功（入口 `assets/index.Dm1fFvzl.js`）。
+- host Chrome 9344 复验：71 字段全 required 全类型预览 axe violations=[]；
+  incomplete 的 `aria-prohibited-attr` 11→0；余下 `aria-valid-attr-value`
+  62、`color-contrast` 55、`th-has-data-cells` 12（大多是 Element Plus
+  弹出层引用/空表或需人工复核的 incomplete，非 violation）。
+- 已重建前端镜像并 rollout（pod `micro-frontend-9fb59b688-s9stf`，入口
+  `assets/index.Dm1fFvzl.js`），18080 用 DOM-only 加载 71 字段全 required
+  草稿复验 axe：violations=[]，`aria-prohibited-attr` 11→0，余
+  `aria-valid-attr-value` 62、`color-contrast` 63、`th-has-data-cells` 12；
+  10 个 tab/tabpanel id 全部唯一且 aria-controls/labelledby 都有目标；
+  `exceptions=[]`、`httpFailures=[]`。截图
+  `screenshots/form-studio-175-aria-roles-k8s.png`。
+  宿主机 3001/8082/18080 均 200。
+
+## 第 174 轮（多个页签字段不再重复使用 tab-0 / pane-0 的 ARIA id）
+
+- 第 173 轮后的 71 字段全 required axe 审计 `violations=[]`，但
+  `incomplete` 中有 `duplicate-id-aria` 4 个节点：FieldControl 把 `el-tab-pane`
+  `:name` 设为 `String(index)`，而 Element Plus 直接用 paneName 生成
+  `tab-${paneName}` / `pane-${paneName}`；同一字段 id 在画布和预览各渲染一次，
+  于是两处都变成 `tab-0`、`pane-0`，预览中多个 tabs 字段也冲突。
+- 首版仅将 field.id 加进 paneName；复测仍有 4 个重复节点，说明
+  FieldControl 同字段在画布/预览两个组件实例必须各自唯一。改用 Vue 3.5
+  `useId()` 生成实例级 `tabInstanceId`：
+  ``tabPaneName(index) = `${tabInstanceId}-${props.field.id || 'tabs'}--${index}` ``。
+  `activeTab` 初值和监听（field.id / tabs 长度变化）仍会落到有效 name，
+  避免切换字段后没有选中页签。
+- `test-workflow-form-schema.mjs` 锁定 instance- and field-id-qualified
+  `tabPaneName` 契约；`test:workflow-forms`、19 条路由权限、
+  `test:web-performance`、`npm run build`（5.21s，入口
+  `assets/index.BhHF3xzv.js`）通过。
+- host Chrome 9343 复验（`/tmp/dsh-round174-audit.mjs` 与
+  `/tmp/dsh-round174-incomplete.mjs`）：71 字段全 required、全类型预览
+  `violations=[]`；`duplicate-id-aria` 4→0。其它 `incomplete` 未在本轮
+  扩大范围：`aria-prohibited-attr` 11、`aria-valid-attr-value` 62、
+  `color-contrast` 55、`th-has-data-cells` 12（多为 element 内部或需人工
+  复核的 axe incomplete）；没有新增 axe violations。`exceptions=[]`、
+  `httpFailures=[]`。
+- 已重新打前端镜像并 rollout（pod `micro-frontend-6b69496b96-p6knj`，
+  18080 入口 `assets/index.BhHF3xzv.js`）。18080 DOM-only 复验：用组件库
+  新增一个 tabs 字段后打开预览，10 个字段的多个 tabs 实例中
+  `role=tab/tabpanel` 的 10 个 id 全部唯一，`aria-controls` / `aria-labelledby`
+  均能解析，`duplicate-id-aria` incomplete 为 0，axe violations=[]。
+  `exceptions=[]`、`httpFailures=[]`。截图：
+  `screenshots/form-studio-174-unique-tab-ids-k8s.png`。
+
+## 第 173 轮（可横向滚动的表格主体成为真正的键盘滚动区域）
+
+- axe 剩余 `scrollable-region-focusable` 的 4 个目标，是
+  table / paged-table / summary-table / indexed-table 四个
+  `.el-table__body-wrapper .el-scrollbar__wrap`；它们 `overflow-x:auto`
+  但初始 `tabIndex=-1`，键盘用户无法进入滚动区域横向滚动。
+- `FieldControl.vue` 新增 `syncTableScrollAriaState()`：只对
+  `scrollWidth > clientWidth + 1` 的 wrapper 设置 `tabindex=0`、
+  `role=group` 和 `<字段名>，表格横向滚动区域` 的 aria-label；无溢出时
+  移除这些属性。`syncComplexControlAriaState()` 末尾会调用它，并补上
+  `:focus-visible` 描边。
+- 首测仍在 **序号表格** 上漏 1 个节点：el-table 在 FieldControl onMounted
+  第一拍还没有把列宽写入布局，读取 overflow 过早。保留原
+  `onMounted(syncComplexControlAriaState)` 不变，另加 onMounted 的
+  `nextTick + requestAnimationFrame(syncTableScrollAriaState)` 与 `resize`
+  监听，onBeforeUnmount 清理；首次测量改为可见溢出后再赋 tab stop。
+- 契约：`test-workflow-form-schema.mjs` 锁定选择器、tabindex/role/aria-label
+  set & remove 分支、`focus-visible` 样式与重建时机的 hook。
+  `test:workflow-forms`、route(19)、web-performance 通过，build 5.23s
+  （入口 `assets/index.B2Qa2VBz.js`）。
+- host Chrome 9342 复验：71 个字段全 required、全类型预览
+  `axe violations=[]`（`aria-command-name` 在上一轮后也已清零）。
+  1440px 下布局恰好不溢出；把 `.preview-dialog` 临时收窄到 420px 后，
+  resize 事件让四个表格 wrapper 得到 `tabindex=0`、`role=group`、含
+  「表格横向滚动区域」的名字，`scrollWidth=620/692 > clientWidth=382`。
+  聚焦后按 ArrowRight：`activeElement` 仍是该 wrapper、`scrollLeft 0→40`、
+  computed outline=`solid`。`exceptions=[]`、`httpFailures=[]`。
+  截图：`screenshots/form-studio-173-table-scroll-focus.png`。
+- 已重建 kind 前端镜像并 rollout（pod `micro-frontend-7f74b4654-qn6jz`，
+  18080 入口 `assets/index.B2Qa2VBz.js`，local / remote index.html sha256
+  一致）。18080 DOM-only：在示例 9 字段上通过组件库点击加入 4 种表格
+  （`table`/`paged-table`/`summary-table`/`indexed-table`，共 13 字段），
+  toast `已导入 13 个字段`，axe violations=[]；`.preview-dialog` 收窄到 420px
+  后四个 wrapper 均 `tabindex=0`/`role=group`/含字段名的「表格横向滚动区域」
+  aria-label，`scrollLeft 0→40`，outline solid，`exceptions=[]`、`httpFailures=[]`。
+  截图：`screenshots/form-studio-173-table-scroll-focus-k8s.png`。
+
+## 第 172 轮（Form Studio 文字对比度、头像 alt 与页面 landmark 收尾）
+
+- 第 171 轮后 9 字段示例的 axe 违规剩 `color-contrast` 4（顶部激活菜单
+  `系统工具` 3.33、`.tabs-count` 2.72、两处 `.field-help` 3.62）、
+  `image-alt` 1（顶栏 eleme 头像）和 `region` 8（顶部导航、tab 容器等在
+  landmark 之外）。本轮把激活菜单色改为 `#0b63ce`（对 `#e9f2ff` 5.04）、
+  `.tabs-count` 改为 `#666666`（对 `#fafafa` 5.5）；把画布/预览的次级文字
+  灰 `#86868b` 批量换成 `#636366`（对白 5.99），覆盖 `.field-help`、
+  `.eyebrow`、`.preview-description`、`.divider-preview` 等 21 处；两份用户
+  头像加 `alt=""`（装饰性，用户名已在旁边）。顶部导航改为带
+  `aria-label="主导航"` 的 `navigation` landmark（`role=banner` 会与打开
+  Dialog 内的 `<header>` 被 axe 判成两个 banner，已改掉），两个
+  `.tabs-container` 设为 `aria-label="已打开页面"` 的 `region`。
+- 全量 71 字段且全部必填的预览里，又把表格相关 `color-contrast` 修到
+  0：`.el-table__empty-text` 从 #909399→#636366（3.07→5.99），
+  `.studio-table-add` 从 Element Plus #409eff→#0b63ce；预览下拉占位文字
+  用 `:global(.preview-dialog .el-select__placeholder.is-transparent)`
+  设 `#6b7280` 并加 `background-color:#fff`（否则 axe 把它合成到
+  `rgba(0,0,0,.5)` 遮罩上算成 1.14）。`.studio-steps` 的
+  process/success/wait 标题和说明也补了 AA 级颜色。
+- 契约：`test-workflow-form-schema.mjs` 锁定 `role="navigation"` +
+  `主导航`、两个已命名 region、两个头像 `alt=""`、`#0b63ce` 菜单、
+  `#666666` tabs count、`#636366` 次级文字、空表/添加一行和预览 select
+  placeholder 的对比度规则。`test:workflow-forms`、route(19)、
+  `test:web-performance`、`npm run build` 5.30s（入口
+  `assets/index.LwXCzdWq.js`）通过。
+- 复验：2 次刷新后 9 字段示例 `axe.run(document)` violations `[]`（原来是
+  13 条，含 4 contrast、1 image-alt、8 region）；incomplete 仍 66 color-contrast。
+  host Chromium 9341，`exceptions=[]`、`httpFailures=[]`。截图
+  `screenshots/form-studio-172-contrast-fixed.png`。
+- 全量 71 字段全必填复测：color-contrast 10→0（修完 placeholder/空表/
+  添加一行后），仍 remaining `aria-command-name:1`（el-menu 省略号
+  hide-arrow submenu，在窄宽/溢出时出现）与 `scrollable-region-focusable:4`
+  （Element Plus 表格横向滚动 wrapper 无键盘焦点），以及 incomplete 的
+  aria-prohibited-attr11、aria-valid-attr-value62、color-contrast4、duplicate-id-aria4、
+  th-has-data-cells12。未把他们当成本轮完成项。
+- 已重建镜像并 rollout（pod `micro-frontend-798c959fb4-xdqd4`，18080 入口
+  `assets/index.LwXCzdWq.js`）。在 18080 生产构建上复验：9 字段 axe
+  violations `[]`（incomplete 同 host：aria-prohibited1、aria-valid-attr-value4、
+  color-contrast66；passes 43）；DOM 证实 nav=role navigation/主导航、
+  tabs-container=region/已打开页面、头像内 img 有 alt=""、9 个 field-card；
+  `exceptions=[]`、`httpFailures=[]`。截图
+  `screenshots/form-studio-172-contrast-fixed-k8s.png`。
+
+## 第 171 轮（Form Studio 不再嵌套 main，三块面板变为有名字的 region）
+
+- 用 axe-core 4.10.3 重新审计当前 9 字段示例的整页：还剩
+  `landmark-main-is-top-level` 1（`.workspace` 的 `<main>` 嵌在布局
+  `.el-main` 的 `<main>` 里）、`landmark-no-duplicate-main` 1、
+  `landmark-unique` 1、`landmark-complementary-is-top-level` 2
+  （组件库和检查器的 `<aside>` 嵌在 main 里），另有 color-contrast4、
+  image-alt1、region8。
+- 修复 `mp-vue/src/views/tool/build/index.vue`：把画布 `<main class="workspace">`
+  改为带名字的 `<section class="workspace" aria-label="表单画布">`，把
+  组件库 / 属性检查器的 `<aside>` 分别改为
+  `<section class="glass-panel palette-panel" aria-label="组件库">`、
+  `<section class="glass-panel inspector-panel" aria-label="属性检查器">`；
+  关闭标签同步调整，CSS 仍使用原有 class。`test-workflow-form-schema.mjs`
+  增加契约，要求这三个命名 region 存在、不再有嵌套 `<main>` 或相关 `<aside>`。
+- 验证：`test:workflow-forms`、route(19)、web-performance、`npm run build`
+  （5.80s，入口 `assets/index.BXPoFRtp.js`）通过；重载 host 后 full axe
+  landmark 三类违规（含 5 个节点）全部为 0，只剩 color-contrast4、
+  image-alt1、region8；`main` 节点 1 个、没有 `main main`，
+  sections 名称分别为 组件库/表单画布/属性检查器。`exceptions=[]`、
+  `httpFailures=[]`。截图
+  `screenshots/form-studio-171-landmark-regions.png`。
+- `ci-local --skip-build --release v0.15.0` 通过；重新构建 kind 镜像并
+  rollout（pod `micro-frontend-5d7b5cfdc6-fs2h9`，18080 入口
+  `assets/index.BXPoFRtp.js`）。18080 生产构建 full axe 结果与 host 一致：
+  landmark 违规 0，仍余 color-contrast4、image-alt1、region8；
+  `mainCount=1`、无嵌套 main，三个命名 section 仍在，
+  `exceptions=[]`、`httpFailures=[]`。截图
+  `screenshots/form-studio-171-landmark-regions-k8s.png`。
+
+## 第 170 轮（清理空或悬空的 aria-activedescendant）
+
+- 用 axe-core 复验第 169 轮后剩余违规：`aria-valid-attr-value` 2 节点。
+  根因是 Element Plus：`el-select` 在无高亮项时输出
+  `aria-activedescendant=""`；`el-autocomplete` 初始化时输出
+  `...-item--1`，DOM 中不存在。二者都不符合 ARIA 规范。基线在 9 个示例
+  字段中再加 1 个自动完成字段即可复现（两个 attr 的
+  `document.getElementById(...)` 都是 null）。
+- `FieldControl.vue` 新增 `clearInvalidActiveDescendants(root)`，在已同步
+  ARIA 的无障碍控件根内查找 `[aria-activedescendant]`，若值空或
+  `document.getElementById(activeId)` 不存在则移除该属性；在
+  `syncComplexControlAriaState()` 每轮结尾调用（mount/updated 都会触发）。
+  四个 `el-select` 分支（select/multiselect/select-v2/tags）加
+  `@visible-change="handleSelectVisibilityChange"`，事件后用 `nextTick`
+  再清一次关闭下拉后留下的空值。
+- `test-workflow-form-schema.mjs` 补源契约：helper、空值判断和四个
+  visible-change 绑定必须存在。`test:workflow-forms`、route(19)、
+  `test:web-performance`、`npm run build`（5.10s，入口
+  `assets/index.CZbbFWEp.js`）通过。
+- host Chrome 9339 回归：挂载预览后 `aria-activedescendant` 非法节点 0；
+  `axe.run` 限定 `aria-valid-attr-value/aria-allowed-attr/`
+  `aria-progressbar-name/nested-interactive` 返回空。打开并 Escape 关闭
+  下拉后仍无空值；在 autocomplete 输入「选项」后仍无空值；ArrowDown
+  高亮第一项时恢复为指向存在项的 `...-item-0`。`exceptions=[]`、
+  `httpFailures=[]`。截图：
+  `screenshots/form-studio-170-aria-activedescendant-fixed.png`。
+- 已重建前端镜像并 rollout（pod `micro-frontend-7f56949bfb-8qz94`，入口
+  `assets/index.CZbbFWEp.js`）。18080 用 kind Redis 取验证码登录后导入
+  select/autocomplete 两字段 fixture 复验（生产构建不能读 Vue
+  `__vueParentComponent.setupState`）：挂载后无 `[aria-activedescendant]`
+  空/悬空节点，打开并 Escape 后也无，输入「选项」后仍无；ArrowDown 高亮
+  时 `...-item-0` 的 `getElementById` 存在；限定四项 axe 规则为空，
+  `exceptions=[]`、`httpFailures=[]`。截图：
+  `screenshots/form-studio-170-aria-activedescendant-fixed-k8s.png`。
+
+## 第 169 轮（把 axe 发现的 aria-required 错挂、进度条无名和上传嵌套交互修掉）
+
+- 用 axe-core 4.10.3 审计 Form Studio 主画布与 71 个字段（8 个示例 +
+  全部 69 类模板、全部开启必填）的预览。基线命中：
+  `aria-allowed-attr` 66 节点（`.el-select`、`el-tree-select` 根、
+  `el-color-picker`、`el-upload` 内层 wrapper 等把 `aria-required` 放在
+  不支持它的 role/无 role 容器上）；`aria-progressbar-name` 2、
+  `nested-interactive` 2、`aria-valid-attr-value` 2、`scrollable-region-focusable` 1
+  及若干全局 landmark/contrast。另发现去掉 `controlAttrs` 后
+  `syncComplexControlAriaState()` 仍会把 `aria-required` 写回
+  ElUpload 内层 role=button 和 ElColorPicker 的 role=button。
+- 修改 `FieldControl.vue`：
+  1) `ariaRequiredUnsupportedTypes` 集合（含 tree/tree-multi 共32类）
+     控制 `controlAttrs` 是否输出 `aria-required`；
+  2) 新增 `ariaRequiredRoles` 与 `supportsAriaRequired(target)`，
+     `applyAriaState()` 只在 role/原生类型支持 aria-required 时设置，
+     否则移除（ElColorPicker/Upload 的 role=button、file input 不再挂）；
+  3) `syncComplexControlAriaState()` 把 ElUpload 内层
+     `.el-upload--text` 的 role=button 去掉并 `tabIndex=-1`，保留其真实的
+     `<button>` 选择文件按钮，消除 nested-interactive；外层另设 role=group；
+  4) progress 的 `<el-progress>` 增加 `:aria-label="`${accessibleLabel}，完成进度`"`，
+     补上之前只有 aria-valuenow、没有无障碍名字的进度条。
+- 契约：`test-workflow-form-schema.mjs` 锁定 32 类无 role 支持清单、
+  受支持 role/input 白名单、ElColorPicker/Upload 清除路径和 progress 名称。
+  `npm run test:workflow-forms`、route(19)、web-performance、build 5.31s
+  （入口 `assets/index.BNoUYSEF.js`）均通过。
+- 复验：重载后 71字段全 required，`axe.run(document)`：
+  `aria-allowed-attr` 66→0，`aria-progressbar-name` 2→0，
+  `nested-interactive` 2→0；`aria-valid-attr-value`（ElAutocomplete
+  aria-activedescendant 指向不存在项）2、`scrollable-region-focusable`1、
+  color-contrast10 等未在本轮范围处理。DOM 计数：71 个支持角色控件仍有
+  aria-required；upload 内层 role null / tabIndex -1；progress aria-label
+  存在。`exceptions=[]`、`httpFailures=[]`。截图
+  `screenshots/form-studio-169-axe-required-fixed.png`。
+- 已重建前端镜像并 rollout（pod `micro-frontend-65bf56db97-8gj6k`，18080
+  入口仍为 `assets/index.BNoUYSEF.js`）；在 18080 用 kind Redis 验证码登录、
+  恢复同一 71 必填字段草稿后复验 axe：`aria-allowed-attr` /
+  `aria-progressbar-name` / `nested-interactive` 仍均为 0，
+  `exceptions=[]`、`httpFailures=[]`；截图
+  `screenshots/form-studio-169-axe-required-fixed-k8s.png`。
+
+## 第 168 轮（拖拽式选项/列上下移动后键盘焦点跟随）
+
+- 问题：选项/列行的 `v-for` 以 `optionIndex` 为 key；`moveOption(index, direction)`
+  只 `splice` 重排数组，没有像添加/删除那样恢复焦点。host 基线（Chrome 9337）：
+  选中「到访部门」的选项 `["产品设计","研发中心","运营团队"]`，聚焦并点击
+  「上移选项 2」后选项变为 `["研发中心","产品设计","运营团队"]`，但 active
+  仍是原 DOM 按钮（`sameNode=true`），aria-label 仍为「上移选项 2」，即焦点
+  留在旧索引行（现在是「产品设计」），不是被移动的「研发中心」。
+- `moveOption` 重排后新增
+  `focusRepeatableEditorRow('.inspector-panel .option-row', target)`，把焦点和
+  视口带到移动后的目标行首个输入框。该函数同时服务表格列（同为 option-row）、
+  select 等普通选项；`test-workflow-form-schema.mjs` 加源码契约断言。
+- 验证：`test:workflow-forms`、19 条 route permission、`test:web-performance`、
+  `npm run build`（5.15 秒，入口 `assets/index.hbsM82RY.js`）通过。host 9337
+  DOM smoke：上移后 active=`INPUT|选项 1 显示名称|研发中心`（`sameNode=false`），
+  下移后 active=`INPUT|选项 2 显示名称|研发中心`；截图
+  `screenshots/form-studio-168-option-move-focus-after.png`。
+- 已重建前端镜像并 rollout（pod `micro-frontend-68f9d57467-2xlc9`，18080 入口
+  `assets/index.hbsM82RY.js`）；18080 DOM-only 复验：点击「上移选项 2」后
+  焦点在「选项 1 显示名称」输入框、值「研发中心」，下移后焦点在「选项 2
+  显示名称」输入框、值「研发中心」。`exceptions=[]`、`httpFailures=[]`；
+  截图 `screenshots/form-studio-168-option-move-focus-after-k8s.png`。
+
+## 第 167 轮（表格行增删、复制、移动后恢复键盘焦点）
+
+- 问题：预览中的可重复表格行（table/paged-table/summary-table/indexed-table）
+  与其它重复编辑器不同，按钮操作后没有把焦点交回新行。host 基线实测：
+  表格为空时点击「添加一行」，`activeElement` 仍停在预览对话框；
+  聚焦第 1 行输入框后点击「删除」，焦点直接掉到 `BODY`。
+- `FieldControl.vue` 的表格容器加 `tableFieldRef`，新增
+  `focusTableRowInput(rowIndex)`：`nextTick` 后从
+  `.el-table__body-wrapper tbody tr` 取目标行（按 `tableRowOffset` 换算页码），
+  聚焦该行首个 `input` 并 `scrollIntoView({ block: 'nearest' })`；表格已空时
+  回退聚焦 `.studio-table-add`「添加一行」。`addTableRow`、
+  `duplicateTableRow`、`moveTableRow`、`removeTableRow` 在更新数据后分别
+  聚焦新增行、副本行、移动后的目标行、删除后的相邻行。
+- `test-workflow-form-schema.mjs` 新增源码契约，锁定表格 ref、选择器、
+  四个调用点与空表回退按钮；`test:workflow-forms`、19 条 route permission、
+  `test:web-performance`、`npm run build`（5.15 秒，入口
+  `assets/index.VIQ66sDe.js`）通过。
+- host Chrome 9336 白盒回归 `/tmp/dsh-round167-table-focus-smoke.mjs`：
+  添加后 active 输入框 aria-label 为「表格输入，项目，第 1 行」；
+  输入 `A` 后复制，active 变为「第 2 行」且值为 `A`；改成 `B` 后上移到第 1 行，
+  active 为「第 1 行」且模型第一项为 `B`；删第 1 行后 active 为「第 1 行」
+  且模型剩 `A`；再删最后一行后 active 为「添加一行」按钮。
+  `exceptions=[]`、`httpFailures=[]`；
+  截图 `screenshots/form-studio-167-table-focus-after.png`。
+- kind 镜像已重建并 rollout（pod `micro-frontend-6df885755c-vtg5k`，18080 入口
+  `assets/index.VIQ66sDe.js`）。18080 DOM-only 实测同样通过：添加后焦点在第 1
+  行「项目」输入框，复制后在第 2 行且值为 `A`，上移后在同一行的第 1 行且值为
+  `B`，删除后焦点在相邻行且值为 `A`，删空后回到「表格输入，添加一行」按钮。
+  `K8S exceptions=[]`、`HTTP=[]`；截图
+  `screenshots/form-studio-167-table-focus-after-k8s.png`。
+
+## 第 166 轮（导出 JSON 的文件名做安全归一化）
+
+- 问题：`exportJson()` 只用 `formName.value || 'form'` 选取默认名，并把 `/\:*?"<>|`
+  换为 `_`。表单标题只输入空格时仍为真值，浏览器会下载名为 `"   .json"`
+  的文件（macOS 会变成隐藏文件，Windows 也可能拒绝）；标题 `...hidden`
+  也会得到 `....json`。空标题、首尾空白属于常见编辑状态，不应生成隐藏/非法文件名。
+- 新增 `buildExportFileName()`：对 `formName.value` 先 `trim()`，把
+  `[\\/:*?"<>|]` 换成 `_`，再去掉开头点号并 `trim()`，空串回退 `form`，
+  返回 `${base || 'form'}.json`。导出的 `link.download` 改用它。
+- 同时把临时 `<a>` 追加到 `document.body` 再点击并移除，并在
+  `setTimeout(..., 0)` 后 `URL.revokeObjectURL(url)`，避免点击当同步撤销
+  Blob URL 时部分浏览器取不到文件；Chrome 实际下载验证未受影响。
+- `test-workflow-form-schema.mjs` 新增导出文件名 source contract。
+  `test:workflow-forms`、19 条 route permission、`test:web-performance`、
+  `npm run build`（5.13 秒，入口 `assets/index.DC5ziWFP.js`）通过。
+- host Chrome 9334 回归：直接调用真实导出按钮并捕获 `<a download>`：
+  `"   "` → `form.json`；`"  导出 测试/表单  "` → `导出 测试_表单.json`；
+  `"...hidden"` → `hidden.json`。实际下载的 `.json` 能解析、9 字段内容正确。
+  `exceptions=[]`、`httpFailures=[]`。截图：
+  `screenshots/form-studio-166-export-filename.png`（单一成功 toast）。
+  顺带在 390px 视口复测 `scrollWidth===innerWidth===390`，无横向溢出；
+  390 宽截图 `screenshots/form-studio-166-mobile.png`。
+- 已重建前端镜像并 rollout（pod `micro-frontend-6746c75c5d-zq5h6`，18080 入口
+  `assets/index.DC5ziWFP.js`）；18080 生产构建 DOM-only 实测真实下载文件名：
+  `"   "` → `form.json`、`"  导出 测试/表单  "` → `导出 测试_表单.json`、
+  `"...hidden"` → `hidden.json`；文件均可解析且 9 字段内容正确。
+  `K8S_EXCEPTIONS=[]`、`HTTP=[]`。截图：
+  `screenshots/form-studio-166-export-filename-k8s.png`。
+
+## 第 165 轮（表单数据对话框按 Esc/X 只关闭顶层）
+
+- 问题：预览表单合法后打开「表单数据预览」再按 Esc，修复前 `data:false` 且
+  `preview:false` —— 顶层数据对话框的 `@closed="previewVisible = false"`
+  把整个表单预览也一起关掉了；用户只想回到刚填好的预览时需重新打开。
+- 新增 `closePreviewAfterData` 标记。数据对话框 `@closed` 改走
+  `handlePreviewDataClosed()`，仅当 `closePreviewAfterData` 为 true 才把
+  `previewVisible` 设为 false；「完成」按钮改调用 `completePreviewData()`
+  设置该标记并关闭数据对话框。Esc、右上角 X、点遮罩只关数据对话框，主预览
+  保持打开并自动回到「提交预览」按钮；再按一次 Esc 才关闭主预览并回到「预览」。
+- `mp-vue/scripts/test-workflow-form-schema.mjs` 的 data dialog source 契约
+  更新为检查 `handlePreviewDataClosed` / `completePreviewData` / 标记复位，
+  并禁用旧的 `@closed="previewVisible = false"` 写法。
+  `npm run test:workflow-forms`、19 条路由权限、`npm run test:web-performance`、
+  `npm run build`（5.15 秒，入口 `assets/index.CVr7Jd5D.js`）通过。
+- host Chrome 9333 回归：数据对话框打开 (`data:true preview:true`)；Esc 一次后
+  `data:false preview:true`，焦点为「提交预览」；Esc 第二次 `preview:false`，
+  焦点回「预览」；「完成」后两者都关闭；点数据对话框 X 后 `data:false preview:true`，
+  焦点仍在「提交预览」。`exceptions=[]`、`httpFailures=[]`。
+  截图：`screenshots/form-studio-165-escape-keeps-preview.png`、
+  `screenshots/form-studio-165-x-keeps-preview.png`。
+- 已重建前端镜像并 rollout（pod `micro-frontend-5f86dc4786-6ccxq`，18080 入口
+  `assets/index.CVr7Jd5D.js`）；在 18080 生产构建 DOM-only 复验：Esc 一次
+  `data:false preview:true`、焦点「提交预览」；Esc 第二次焦点回「预览」；
+  「完成」关闭两层；点 X 只关数据对话框。`exceptions=[]`、`httpFailures=[]`。
+  截图：`screenshots/form-studio-165-escape-keeps-preview-k8s.png`、
+  `screenshots/form-studio-165-x-keeps-preview-k8s.png`。
+
+## 第 164 轮（重复编辑行增删后键盘焦点留在编辑器）
+
+- 问题：选中「到访部门」后用键盘删除最后一个选项，`removeOption()` 把选中行移出 DOM，
+  焦点掉到 BODY（修复前实测 `after {"tag":"BODY","options":2}`），键盘用户必须
+  重新 Tab 整个检查器。组件库新增/删除选项或列、页签、步骤都有相同的重复行问题。
+- 新增 `focusRepeatableEditorRow(selector, index, fallbackSelector)`：在 `nextTick`
+  内取 `.inspector-panel` 中的下一行（含输入/文本域），`focus({ preventScroll: true })`
+  并 `scrollIntoView({ block: 'nearest' })`。`addOption` / `addTab` / `addStep`
+  添加后聚焦新行首个输入；`removeOption` 聚焦 `Math.min(index, length - 1)` 行的
+  输入（全删空时聚焦「添加选项/列」按钮，重新添加后聚焦新选项输入）；
+  `removeTab` / `removeStep` 同上聚焦相邻行。焦点目标的 `.option-row` 与
+  `.tab-editor-row` 均限定在 `.inspector-panel`。
+- `mp-vue/scripts/test-workflow-form-schema.mjs` 新增契约：helper 的存在和
+  `input, textarea`/`scrollIntoView`、四个 add/remove 函数的调用和 option 空列表
+  fallback 都在源码里。`npm run test:workflow-forms`、19 条路由权限、
+  `npm run test:web-performance`、`npm run build`（5.67 秒，入口
+  `assets/index.Drp7wsyJ.js`）通过。
+- host Chrome 9332 回归：删除选项3→活动元素是 INPUT「选项 2 显示名称」；
+  添加选项→INPUT「选项 3 显示名称」；连续删完 3 个选项→活动元素 BUTTON
+  「添加选项」→点击添加→INPUT「选项 1 显示名称」。3 个页签时添加→聚焦
+  「页签 4 标题」、删除最后一个→「页签 3 标题」；3 个步骤时同样聚焦「步骤 4
+  标题」/「步骤 3 标题」。`exceptions=[]`、`httpFailures=[]`。
+  截图：`screenshots/form-studio-164-option-focus-after-remove.png`、
+  `screenshots/form-studio-164-option-focus-after-add.png`、
+  `screenshots/form-studio-164-tab-focus-after-add.png`、
+  `screenshots/form-studio-164-step-focus-after-add.png`。
+- 已重建前端镜像并 rollout（pod `micro-frontend-79b646ddbc-kg7nk`，入口
+  `assets/index.Drp7wsyJ.js`）；18080 生产构建 DOM-only 复验同样通过：
+  删除选项3→INPUT「选项 2 显示名称」；添加页签→INPUT「页签 4 标题」；
+  删除页签→INPUT「页签 3 标题」；添加步骤→INPUT「步骤 4 标题」；
+  删除步骤→INPUT「步骤 3 标题」。`exceptions=[]`、`httpFailures=[]`。
+  截图：`screenshots/form-studio-164-option-focus-after-remove-k8s.png`、
+  `screenshots/form-studio-164-tab-focus-after-add-k8s.png`、
+  `screenshots/form-studio-164-step-focus-after-add-k8s.png`。
 
 ## 第 163 轮（再次按搜索快捷键会选中旧查询，便于直接输入新搜索）
 

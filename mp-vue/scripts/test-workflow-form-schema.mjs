@@ -916,6 +916,16 @@ assert.ok(startSource.includes(':disabled="!!formLoadError"'))
 assert.ok(!taskSource.includes("comp.type === 'radio'"), 'task template should no longer have its own widget switch')
 assert.ok(fieldControlSource.includes("field.type === 'tree'"), 'shared FieldControl must render tree')
 assert.ok(fieldControlSource.includes("field.type === 'tabs'"), 'shared FieldControl must render tabs')
+assert.ok(
+  fieldControlSource.includes(':name="tabPaneName(index)"') &&
+  fieldControlSource.includes('function tabPaneName(index)') &&
+  fieldControlSource.includes('useId') &&
+  fieldControlSource.includes('const tabInstanceId = useId()') &&
+  fieldControlSource.includes('${tabInstanceId}-${props.field.id || \'tabs\'}--${index}') &&
+  fieldControlSource.includes('props.field.id || \'tabs\'') &&
+  fieldControlSource.includes('const activeTab = ref(tabPaneName(0))'),
+  'tabs must use instance- and field-id-qualified pane names to avoid duplicate tab/pane ARIA ids between canvas and preview'
+)
 for (const type of ['autocomplete', 'month', 'timerange', 'datetimerange', 'progress', 'steps']) {
   assert.ok(fieldControlSource.includes(`field.type === '${type}'`), `shared FieldControl must render ${type}`)
 }
@@ -1121,6 +1131,12 @@ assert.ok(importSection.includes('confirmCanvasReplacement(') &&
   importSection.includes('const applyImport = () => {') &&
   importSection.includes('components.value = list'),
   'JSON import must confirm and report the field count before replacing the current canvas')
+assert.ok(sampleSection.includes('confirmCanvasReplacement(') &&
+  sampleSection.includes('将当前画布替换为示例表单，确定吗？') &&
+  sampleSection.includes("'载入示例'") &&
+  sampleSection.includes('apply'),
+  'sample loading must use the shared replacement helper so an empty canvas is not confirmed unnecessarily'
+)
 assert.ok(librarySection.includes('confirmCanvasReplacement(') &&
   librarySection.includes('从表单库载入“${form.formName || \'未命名表单\'}”将替换当前画布中的 ${components.value.length} 个字段，确定吗？') &&
   librarySection.includes('const applyLibraryForm = () => {') &&
@@ -1189,6 +1205,35 @@ assert.ok(fieldControlSource.includes("'aria-required': props.field.required ? '
   fieldControlSource.includes("'aria-invalid': props.invalid ? 'true' : 'false'") &&
   fieldControlSource.includes("...(props.describedBy ? { 'aria-describedby': props.describedBy } : {})"),
   'FieldControl must expose required, invalid and describedby state to assistive technology')
+const unsupportedAriaRequiredTypes = fieldControlSource.match(
+  /const ariaRequiredUnsupportedTypes = new Set\(\[([\s\S]*?)\]\)/
+)?.[1].match(/'[^']+'/g)?.map(item => item.slice(1, -1)) || []
+assert.deepEqual(unsupportedAriaRequiredTypes.slice().sort(), [
+  'amount', 'checkbox', 'checkbox-button', 'checkbox-card', 'checkbox-table',
+  'color', 'image', 'indexed-table', 'multiselect', 'number', 'number-range',
+  'paged-table', 'percent', 'progress', 'radio-table', 'select', 'select-v2',
+  'signature', 'slider', 'sliderrange', 'steps', 'summary-table', 'switch',
+  'table', 'tabs', 'tags', 'time-select', 'time-select-range', 'transfer',
+  'tree', 'tree-multi', 'upload'
+])
+assert.ok(fieldControlSource.includes('ariaRequiredUnsupportedTypes.has(props.field.type)') &&
+  fieldControlSource.includes("? { 'aria-required': props.field.required ? 'true' : 'false' }\n    : {}"),
+  'controlAttrs must omit aria-required on containers whose role does not support it')
+assert.ok(fieldControlSource.includes('function supportsAriaRequired(target)') &&
+  fieldControlSource.includes('const ariaRequiredRoles = new Set([') &&
+  fieldControlSource.includes("'checkbox', 'combobox', 'gridcell', 'listbox', 'radiogroup', 'spinbutton',") &&
+  fieldControlSource.includes('if (supportsAriaRequired(target))') &&
+  fieldControlSource.includes("target.removeAttribute('aria-required')") &&
+  fieldControlSource.includes("target.tagName === 'INPUT'") &&
+  fieldControlSource.includes("['text', 'search', 'email', 'tel', 'url', 'password', 'number', 'checkbox']"),
+  'applyAriaState must only set aria-required on ARIA roles/types that support it')
+assert.ok(fieldControlSource.includes("const uploadWrapper = ariaControlRef.value?.$el?.querySelector?.('.el-upload--text')") &&
+  fieldControlSource.includes('uploadWrapper.removeAttribute(\'role\')') &&
+  fieldControlSource.includes('uploadWrapper.tabIndex = -1'),
+  'the nested ElUpload role=button wrapper must leave the accessibility tree')
+assert.ok(fieldControlTemplate.includes(':aria-label="`${accessibleLabel}，完成进度`"') &&
+  fieldControlTemplate.includes('role="group"\n    :tabindex="-1"\n    v-model:file-list="uploadFiles"'),
+  'progress must have a name and upload must expose a non-interactive group wrapper')
 assert.ok(
   fieldControlTemplate.includes('v-else-if="field.type === \'autocomplete\'"\n    ref="ariaControlRef"') &&
   fieldControlSource.includes('function syncTreeCheckAccessibleNames()') &&
@@ -1197,6 +1242,35 @@ assert.ok(
   fieldControlSource.includes("button.setAttribute('aria-label', `${accessibleLabel.value}，${index === 0 ? '移至左侧' : '移至右侧'}`)") &&
   fieldControlSource.includes('syncTreeCheckAccessibleNames()\n  syncTransferAccessibleNames()'),
   'autocomplete, tree-check nodes and transfer buttons must expose specific accessible names'
+)
+assert.ok(
+  fieldControlSource.includes('function clearInvalidActiveDescendants(root)') &&
+  fieldControlSource.includes('if (!activeId || !document.getElementById(activeId))') &&
+  fieldControlSource.includes("element.removeAttribute('aria-activedescendant')") &&
+  fieldControlSource.includes('function handleSelectVisibilityChange()') &&
+  fieldControlSource.includes('nextTick(syncComplexControlAriaState)') &&
+  fieldControlSource.includes('clearInvalidActiveDescendants(root)') &&
+  (fieldControlTemplate.match(/@visible-change="handleSelectVisibilityChange"/g) || []).length === 4,
+  'empty or dangling aria-activedescendant references must be removed after autocomplete typing and select close'
+)
+assert.ok(
+  fieldControlTemplate.includes('<el-transfer\n    v-else-if="field.type === \'transfer\'"\n    ref="ariaControlRef"\n    v-bind="controlAttrs"\n    role="group"') &&
+  fieldControlTemplate.includes('class="studio-tabs" role="group"') &&
+  fieldControlTemplate.includes('v-else-if="field.type === \'steps\'"\n    v-bind="controlAttrs"\n    role="group"') &&
+  fieldControlTemplate.includes('class="studio-table-pagination"\n      role="group"') &&
+  fieldControlSource.includes("uploadWrapper.removeAttribute('aria-label')") &&
+  builderSource.includes('class="history-tools" role="group" aria-label="编辑历史"'),
+  'aria-label is only allowed on named role-bearing wrappers; upload inner duplicate label must be removed'
+)
+assert.ok(
+  builderSource.includes('class="library-dialog"') &&
+  builderSource.includes(':global(.library-dialog) { --el-color-primary: #0071e3; }'),
+  'the save-to-library dialog must use an accessible primary color for its selected radio label and primary button'
+)
+assert.ok(
+  (builderSource.match(/customClass: 'form-studio-confirm'/g) || []).length === 3 &&
+  builderSource.includes(':global(.form-studio-confirm) { --el-color-primary: #0071e3; }'),
+  'every Form Studio confirmation dialog must use the accessible primary color for its confirm button'
 )
 const signatureTemplate = fieldControlTemplate.slice(
   fieldControlTemplate.indexOf("field.type === 'signature'"),
@@ -1549,6 +1623,58 @@ const tabActionTriggers = appLayoutSource.match(
 assert.equal(tabActionTriggers.length, 2,
   'both desktop and mobile tab action dropdown triggers must expose an accessible name')
 
+assert.ok(appLayoutSource.includes("overflow.setAttribute('aria-label', '更多导航菜单')") &&
+  appLayoutSource.includes('new MutationObserver(syncTopMenuA11y)') &&
+  appLayoutSource.includes('@media (max-width: 1023px)') &&
+  appLayoutSource.includes('flex-wrap: wrap') &&
+  appLayoutSource.includes('order: 2') &&
+  appLayoutSource.includes('overflow-x: visible'),
+  'the narrow-screen top navigation must wrap into a second row and label the Element Plus overflow submenu')
+assert.ok(appLayoutSource.lastIndexOf('</style>') > appLayoutSource.indexOf('@media (max-width: 1023px)') &&
+  appLayoutSource.lastIndexOf('</style>') > appLayoutSource.indexOf('.page-loading {'),
+  'all layout CSS, including page-loading and the narrow-screen navigation rule, must stay inside the scoped style block')
+assert.ok(appLayoutSource.includes("document.addEventListener('keydown', handleTopNavKeydown, true)") &&
+  appLayoutSource.includes("document.removeEventListener('keydown', handleTopNavKeydown, true)") &&
+  appLayoutSource.includes('getVisibleTopSubmenuItems') &&
+  appLayoutSource.includes("if (item.tabIndex !== 0) item.tabIndex = 0") &&
+  appLayoutSource.includes('current.classList.contains(\'el-sub-menu\')') &&
+  appLayoutSource.includes("event.key === 'ArrowRight'") &&
+  appLayoutSource.includes("event.key === 'ArrowLeft'") &&
+  appLayoutSource.includes("event.key === 'Home'") &&
+  appLayoutSource.includes("event.key === 'End'") &&
+  appLayoutSource.includes('.el-menu-item:focus-visible'),
+  'the responsive top navigation must stay Tab reachable after Element Plus rerenders it and expose arrow/Enter menu keys')
+assert.ok(appLayoutSource.includes(':global(.el-menu--popup .el-menu-item:focus-visible)'),
+  'teleported submenu items must also keep a visible keyboard focus ring')
+assert.ok(appLayoutSource.includes("submenu.hasAttribute('ariahaspopup')") &&
+  appLayoutSource.includes("submenu.setAttribute('aria-haspopup', 'menu')") &&
+  appLayoutSource.includes("submenu.removeAttribute('ariahaspopup')"),
+  'top navigation submenu triggers must replace Element Plus\' malformed ariahaspopup attribute with aria-haspopup')
+assert.ok(appLayoutSource.includes("item.classList.contains('is-active')") &&
+  appLayoutSource.includes("item.setAttribute('aria-current', 'page')") &&
+  appLayoutSource.includes("item.removeAttribute('aria-current')"),
+  'the active top navigation item must announce the current page and stale aria-current values must be removed')
+assert.ok(!appLayoutSource.includes('<div class="action-btn"') &&
+  !appLayoutSource.includes('<div class="collapse-btn"') &&
+  (appLayoutSource.match(/<button type="button" class="action-btn"/g) || []).length === 10 &&
+  appLayoutSource.includes('<button type="button" class="collapse-btn"') &&
+  appLayoutSource.includes(':aria-label="isCollapse ? \'展开侧边栏\' : \'收起侧边栏\'"') &&
+  appLayoutSource.includes('aria-label="消息通知"') &&
+  appLayoutSource.includes('const toggleLayoutMode = async () =>') &&
+  appLayoutSource.includes('const nextLabel = layoutMode.value === \'horizontal\' ? \'切换到侧边栏模式\' : \'切换到顶部菜单模式\'') &&
+  appLayoutSource.includes('.action-btn[aria-label="${nextLabel}"]') &&
+  appLayoutSource.includes('?.focus()'),
+  'layout header icon actions must be native buttons with accessible names instead of clickable divs')
+const topNavPopupSource = appLayoutSource.slice(
+  appLayoutSource.indexOf("if (current?.closest?.('.el-menu--popup'))"),
+  appLayoutSource.indexOf('const sidebarWidth = computed')
+)
+assert.ok(topNavPopupSource.length > 0 &&
+  topNavPopupSource.includes("event.key === 'Tab'") &&
+  topNavPopupSource.includes('event.shiftKey ? -1 : 1') &&
+  topNavPopupSource.includes('next?.focus()'),
+  'Tab and Shift+Tab out of an open top-nav submenu must close it and move to the next/previous top-level item')
+
 assert.ok(builderSource.includes("const draftSaveError = ref('')") &&
   builderSource.includes("draftSaveError.value = '草稿保存失败：本机存储不可用，请先导出 JSON'") &&
   builderSource.includes("draftSaveError.value = ''"),
@@ -1585,9 +1711,16 @@ assert.ok(previewDataDialogSection.includes('class="preview-data-json"') &&
   previewDataDialogSection.includes('aria-label="表单数据 JSON"') &&
   previewDataDialogSection.includes('已折叠 {{ previewFoldedCount }} 个图片数据') &&
   previewDataDialogSection.includes('@click="copyPreviewData">复制完整 JSON') &&
-  previewDataDialogSection.includes('@closed="previewVisible = false"') &&
+  previewDataDialogSection.includes('@closed="handlePreviewDataClosed"') &&
+  previewDataDialogSection.includes('@click="completePreviewData">完成') &&
+  builderSource.includes('const closePreviewAfterData = ref(false)') &&
+  builderSource.includes('if (closePreviewAfterData.value) previewVisible.value = false') &&
+  builderSource.includes('closePreviewAfterData.value = false') &&
   !builderSource.includes("ElMessageBox.alert(html, '表单数据预览'"),
   'valid preview data must use a bounded scrollable dialog instead of injecting image payloads into an unbounded message box')
+assert.ok(section('function completePreviewData', 'async function copyPreviewData').includes('previewDataVisible.value = false') &&
+  !previewDataDialogSection.includes('@closed="previewVisible = false"'),
+  'Esc/X/overlay dismissal of the data dialog must leave the form preview open; only explicit 完成 may close both dialogs')
 assert.ok(section('async function copyPreviewData', 'function focusInvalidField')
   .includes('copyTextToClipboard(previewDataRaw.value)') &&
   builderSource.includes("ElMessage.success('完整 JSON 已复制')"),
@@ -1633,6 +1766,50 @@ assert.ok(builderSource.includes("const paletteActiveType = ref('')") &&
   builderSource.includes('aria-controls="palette-list"') &&
   builderSource.includes('id="palette-list"'),
   'palette results must use one tab stop with Arrow/Home/End roving focus and a list-controls relationship')
+assert.ok(
+  section('function handlePaletteSearchKeydown', 'function handlePaletteCardKeydown').includes("event.key === 'Escape' && paletteQuery.value") &&
+  builderSource.includes("paletteQuery.value = ''") &&
+  builderSource.includes('paletteActiveType.value = null'),
+  'Escape in a filtered palette search should clear only the query and restore the full component list'
+)
+assert.ok(
+  section('function handleLibrarySearchKeydown', 'function handlePaletteCardKeydown').includes("event.key !== 'Escape' || !librarySearch.value") &&
+  builderSource.includes('@keydown="handleLibrarySearchKeydown"') &&
+  builderSource.includes("event.stopPropagation()") &&
+  builderSource.includes("librarySearch.value = ''"),
+  'Escape in a filtered library search should clear the query without dismissing the dialog'
+)
+assert.ok(
+  section('function handlePaletteCardKeydown', 'function handleCanvasDrop').includes("event.key === 'Escape'") &&
+  section('function handlePaletteCardKeydown', 'function handleCanvasDrop').includes('nextTick(() => paletteSearchInput.value?.focus())'),
+  'Escape on a palette result should clear the query and return focus to the search field'
+)
+assert.ok(
+  builderSource.includes('<dt>清空组件搜索</dt><dd>在搜索框或结果卡按 <kbd>Esc</kbd></dd>') &&
+  builderSource.includes('↓ 进入结果，Esc 返回搜索'),
+  'the search input title and shortcut help should describe Escape from both the search box and a result card'
+)
+assert.ok(
+  builderSource.includes('@click="selectComponent(element)"') &&
+  builderSource.includes('@focus="selectComponent(element)"') &&
+  section('function selectComponent', 'function moveComponent').includes('selectedId.value = field.id'),
+  'focusing a field card must make it the selected field so keyboard shortcuts act on the focused card'
+)
+assert.ok(
+  builderSource.includes('class="shortcut-help-button"') &&
+  builderSource.includes('aria-keyshortcuts="?"') &&
+  builderSource.includes('v-model="shortcutHelpVisible"') &&
+  builderSource.includes('title="Form Studio 快捷键"') &&
+  builderSource.includes('@closed="restoreShortcutHelpFocus"') &&
+  builderSource.includes('class="shortcut-list"') &&
+  builderSource.includes('<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>D</kbd>') &&
+  shortcutSection.includes("event.key === '?'") &&
+  shortcutSection.includes('isEditableTarget(event.target)') &&
+  shortcutSection.includes('openShortcutHelp()') &&
+  builderSource.includes('function openShortcutHelp()') &&
+  builderSource.includes('function restoreShortcutHelpFocus()'),
+  'Form Studio should expose a discoverable shortcut guide via question mark without stealing text input'
+)
 const openLibrarySection = section('async function loadLibraryList', 'function loadFromLibrary')
 assert.ok(openLibrarySection.includes("librarySearch.value = ''") &&
   openLibrarySection.includes('nextTick(() => librarySearchInput.value?.focus())'),
@@ -1665,6 +1842,15 @@ assert.ok(builderSource.includes('function buildJsonExport()') &&
   builderSource.includes('function exportJson()') &&
   section('function exportJson', 'function confirmCanvasReplacement').includes('const payload = buildJsonExport()'),
   'export and clipboard copy must share the same JSON payload builder')
+assert.ok(builderSource.includes('function buildExportFileName()') &&
+  builderSource.includes('.trim()') &&
+  builderSource.includes(".replace(/^\\.+/, '')") &&
+  builderSource.includes("return `${base || 'form'}.json`") &&
+  builderSource.includes('link.download = buildExportFileName()') &&
+  builderSource.includes('document.body.appendChild(link)') &&
+  builderSource.includes('link.remove()') &&
+  builderSource.includes('setTimeout(() => URL.revokeObjectURL(url), 0)'),
+  'export filename must trim whitespace/leading dots and revoke its blob URL after the click is processed')
 assert.ok(builderSource.includes('async function copyTextToClipboard(text)') &&
   builderSource.includes('await navigator.clipboard.writeText(text)') &&
   builderSource.includes("document.execCommand('copy')") &&
@@ -1779,5 +1965,84 @@ assert.ok(builderSource.includes('<template #header="{ titleId }">') &&
   builderSource.includes('<h2 :id="titleId" class="preview-dialog-title">') &&
   builderSource.includes('.preview-dialog-title { margin: 3px 0 0;'),
   'the preview dialog must connect Element Plus titleId to its rendered title so the dialog has an accessible name')
+assert.ok(builderSource.includes('class="library-list-dialog"') &&
+  builderSource.includes(':global(.preview-data-dialog),') &&
+  builderSource.includes(':global(.shortcut-help-dialog),') &&
+  builderSource.includes(':global(.library-list-dialog) { max-width: calc(100vw - 24px); }') &&
+  builderSource.includes('.shortcut-row dt { flex: 0 0 auto; color: #1d1d1f; font-size: 13px; font-weight: 600; white-space: nowrap; }'),
+  'all Form Studio dialogs must cap their width inside a phone viewport')
+assert.ok(builderSource.includes('<section class="glass-panel palette-panel" aria-label="组件库">') &&
+  builderSource.includes('<section class="workspace" aria-label="表单画布">') &&
+  builderSource.includes('<section class="glass-panel inspector-panel" aria-label="属性检查器">') &&
+  !builderSource.includes('<main class="workspace">') &&
+  !builderSource.includes('<aside class="glass-panel palette-panel">') &&
+  !builderSource.includes('<aside class="glass-panel inspector-panel">') &&
+  !builderSource.includes('</main>'),
+  'Form Studio panels must be named regions without a nested main landmark')
+assert.ok((appLayoutSource.match(/active-text-color="#0b63ce"/g) || []).length === 2 &&
+  appLayoutSource.includes('role="navigation" aria-label="主导航"') &&
+  (appLayoutSource.match(/class="tabs-container" role="region" aria-label="已打开页面"/g) || []).length === 2 &&
+  (appLayoutSource.match(/<el-avatar :size="28" alt="" /g) || []).length === 2 &&
+  appLayoutSource.includes('color: #666666;'),
+  'navigation landmarks, decorative user avatars and active/tab text must meet the accessible contrast and landmark contract')
+assert.ok(!builderSource.includes('#86868b') &&
+  builderSource.includes('color: #636366;') &&
+  builderSource.includes(':global(.preview-dialog .el-select__placeholder.is-transparent) { color: #6b7280; background-color: #fff; }') &&
+  fieldControlSource.includes('color: #2c7a1f') &&
+  fieldControlSource.includes('color: #6b7280') &&
+  fieldControlSource.includes('color: #0b63ce') &&
+  fieldControlSource.includes('.studio-table-field :deep(.el-table__empty-text)') &&
+  fieldControlSource.includes('.studio-table-field :deep(.studio-table-add)'),
+  'muted Form Studio labels must remain readable and step/placeholder text must clear WCAG AA contrast')
+
+const addOptionSection = section('function addOption', 'function removeOption')
+const removeOptionSection = section('function removeOption', 'const optionValueDrafts = reactive')
+const moveOptionSection = section('function moveOption', 'function applyTreeJsonDraft')
+const addTabSection = section('function addTab', 'function removeTab')
+const removeTabSection = section('function removeTab', 'function addStep')
+const addStepSection = section('function addStep', 'function removeStep')
+const removeStepSection = section('function removeStep', 'function handlePaletteDragStart')
+assert.ok(builderSource.includes('function focusRepeatableEditorRow(selector, index, fallbackSelector = \'\')') &&
+  builderSource.includes("row?.querySelector('input, textarea') || (fallbackSelector ? document.querySelector(fallbackSelector) : null)") &&
+  builderSource.includes('target.scrollIntoView({ block: \'nearest\' })'),
+  'repeatable editor rows must focus and reveal their neighbour input after add/remove')
+assert.ok(addOptionSection.includes("focusRepeatableEditorRow('.inspector-panel .option-row', field.options.length - 1)") &&
+  removeOptionSection.includes('focusRepeatableEditorRow(') &&
+  removeOptionSection.includes("'.inspector-panel .option-row'") &&
+  removeOptionSection.includes('.inspector-panel .option-head .tiny-link') &&
+  moveOptionSection.includes("focusRepeatableEditorRow('.inspector-panel .option-row', target)") &&
+  addTabSection.includes("focusRepeatableEditorRow('.inspector-panel .tab-editor-row'") &&
+  removeTabSection.includes("focusRepeatableEditorRow('.inspector-panel .tab-editor-row'") &&
+  addStepSection.includes("focusRepeatableEditorRow('.inspector-panel .tab-editor-row'") &&
+  removeStepSection.includes("focusRepeatableEditorRow('.inspector-panel .tab-editor-row'"),
+  'adding/removing options, tabs and steps must keep keyboard focus inside the edited field instead of dropping to body')
+
+const tableFocusStart = fieldControlSource.indexOf('function focusTableRowInput')
+const tableFocusEnd = fieldControlSource.indexOf('function isTableChoiceChecked', tableFocusStart)
+const tableFocusSection = fieldControlSource.slice(tableFocusStart, tableFocusEnd)
+assert.ok(fieldControlSource.includes('ref="tableFieldRef"') &&
+  fieldControlSource.includes('function focusTableRowInput(rowIndex)') &&
+  fieldControlSource.includes("root.querySelectorAll('.el-table__body-wrapper tbody tr')") &&
+  tableFocusSection.includes('focusTableRowInput(rows.length)') &&
+  tableFocusSection.includes('focusTableRowInput(rowIndex + 1)') &&
+  tableFocusSection.includes('focusTableRowInput(target)') &&
+  tableFocusSection.includes('focusTableRowInput(Math.min(rowIndex, rows.length - 1))') &&
+  fieldControlSource.includes("root.querySelector('.studio-table-add')"),
+  'adding, duplicating, moving and removing table rows must focus the affected row input, then the add-row button when the table is empty')
+assert.ok(fieldControlSource.includes('function syncTableScrollAriaState()') &&
+  fieldControlSource.includes("root.querySelectorAll('.el-table__body-wrapper .el-scrollbar__wrap')") &&
+  fieldControlSource.includes("scroller.setAttribute('tabindex', '0')") &&
+  fieldControlSource.includes("scroller.setAttribute('role', 'group')") &&
+  fieldControlSource.includes('表格横向滚动区域') &&
+  fieldControlSource.includes("scroller.removeAttribute('tabindex')") &&
+  fieldControlSource.includes('syncTableScrollAriaState()') &&
+  fieldControlSource.includes('.el-table__body-wrapper .el-scrollbar__wrap:focus-visible'),
+  'overflowing table scroll regions must be keyboard-focusable with a name and visible focus ring, then removed when no longer scrollable')
+
+const targetSizeSource = read('src/views/tool/build/index.vue')
+assert.ok(targetSizeSource.includes('.text-button { display: inline-flex; align-items: center; min-height: 24px;') &&
+  targetSizeSource.includes('left: 8px;') &&
+  targetSizeSource.includes('width: 24px;\n  height: 24px;'),
+  'Form Studio text actions and field drag handles must keep a 24px minimum target size')
 
 console.log('workflow form schema contract OK (normalization, defaults, validation, start/task wiring)')

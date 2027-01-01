@@ -11,7 +11,8 @@
       </div>
       <div class="studio-actions">
         <span class="save-status" :class="{ 'is-error': Boolean(draftSaveError) }" role="status" aria-live="polite"><i class="save-dot"></i>{{ savedLabel }}</span>
-        <div class="history-tools" aria-label="编辑历史">
+        <button type="button" class="shortcut-help-button" title="查看快捷键（?）" aria-label="查看键盘快捷键" aria-keyshortcuts="?" @click="openShortcutHelp">快捷键</button>
+        <div class="history-tools" role="group" aria-label="编辑历史">
           <button
             type="button"
             class="pill-button icon-only"
@@ -61,7 +62,7 @@
     </header>
 
     <div class="studio-grid">
-      <aside class="glass-panel palette-panel">
+      <section class="glass-panel palette-panel" aria-label="组件库">
         <div class="panel-heading">
           <div>
             <div class="eyebrow">ELEMENTS</div>
@@ -76,7 +77,7 @@
             size="small"
             clearable
             placeholder="搜索组件（按 /）"
-            title="搜索组件（Ctrl/⌘ + K 或 /）"
+            title="搜索组件（Ctrl/⌘ + K 或 /，↓ 进入结果，Esc 返回搜索）"
             aria-label="搜索组件"
             aria-keyshortcuts="Control+K Meta+K /"
             aria-controls="palette-list"
@@ -125,9 +126,9 @@
           </div>
           <div id="palette-tip" class="palette-tip">点击添加或拖到画布；↑↓ 选择，Enter 添加</div>
         </div>
-      </aside>
+      </section>
 
-      <main class="workspace">
+      <section class="workspace" aria-label="表单画布">
         <div class="workspace-bar">
           <div class="workspace-title">画布 <span>{{ components.length }} 个字段</span></div>
           <div class="workspace-actions">
@@ -177,6 +178,7 @@
                     :aria-label="`字段：${element.label || typeName(element.type)}（${typeName(element.type)}）${selectedId === element.id ? '，已选中' : ''}`"
                     :aria-current="selectedId === element.id ? 'true' : undefined"
                     @click="selectComponent(element)"
+                    @focus="selectComponent(element)"
                     @keydown.enter.self.prevent="selectComponent(element)"
                     @keydown.space.self.prevent="selectComponent(element)"
                   >
@@ -272,9 +274,9 @@
             </footer>
           </article>
         </div>
-      </main>
+      </section>
 
-      <aside class="glass-panel inspector-panel">
+      <section class="glass-panel inspector-panel" aria-label="属性检查器">
         <template v-if="selectedComponent">
           <div class="inspector-head">
             <div class="eyebrow">INSPECTOR</div>
@@ -608,7 +610,7 @@
           <h3>选中一个组件</h3>
           <p>在这里调整名称、占位提示、必填和选项</p>
         </div>
-      </aside>
+      </section>
     </div>
 
     <input ref="fileInput" class="hidden-file" type="file" accept=".json,application/json" @change="handleImportFile" />
@@ -675,7 +677,7 @@
       width="640px"
       append-to-body
       class="preview-data-dialog"
-      @closed="previewVisible = false"
+      @closed="handlePreviewDataClosed"
     >
       <div v-if="previewFoldedCount" class="preview-data-fold-note" role="status">
         为便于查看，已折叠 {{ previewFoldedCount }} 个图片数据；复制的完整 JSON 仍包含全部内容。
@@ -683,11 +685,33 @@
       <pre class="preview-data-json" tabindex="0" aria-label="表单数据 JSON">{{ previewDataText }}</pre>
       <template #footer>
         <el-button v-if="previewFoldedCount" @click="copyPreviewData">复制完整 JSON</el-button>
-        <el-button type="primary" @click="previewDataVisible = false">完成</el-button>
+        <el-button type="primary" @click="completePreviewData">完成</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="libraryVisible" title="存入表单库" width="520px" append-to-body>
+    <el-dialog
+      v-model="shortcutHelpVisible"
+      title="Form Studio 快捷键"
+      width="560px"
+      append-to-body
+      class="shortcut-help-dialog"
+      @closed="restoreShortcutHelpFocus"
+    >
+      <p class="shortcut-help-lead">不用离开键盘也能流畅搭表单；按 <kbd>?</kbd> 或点顶部「快捷键」可再次查看。</p>
+      <dl class="shortcut-list">
+        <div class="shortcut-row"><dt>搜索组件</dt><dd><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> 或 <kbd>/</kbd></dd></div>
+        <div class="shortcut-row"><dt>撤销</dt><dd><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Z</kbd></dd></div>
+        <div class="shortcut-row"><dt>重做</dt><dd><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> 或 <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Y</kbd></dd></div>
+        <div class="shortcut-row"><dt>保存草稿</dt><dd><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>S</kbd></dd></div>
+        <div class="shortcut-row"><dt>复制所选字段</dt><dd><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>D</kbd></dd></div>
+        <div class="shortcut-row"><dt>删除所选字段</dt><dd><kbd>Delete</kbd> 或 <kbd>Backspace</kbd></dd></div>
+        <div class="shortcut-row"><dt>组件库搜索结果</dt><dd><kbd>↑</kbd> <kbd>↓</kbd> 选择，<kbd>Enter</kbd> 添加</dd></div>
+        <div class="shortcut-row"><dt>清空组件搜索</dt><dd>在搜索框或结果卡按 <kbd>Esc</kbd></dd></div>
+      </dl>
+      <p class="shortcut-help-note">在文本输入框内，撤销、删除等按键会优先用于编辑文字；输入框中的问号不会打开本面板。</p>
+    </el-dialog>
+
+    <el-dialog v-model="libraryVisible" title="存入表单库" width="520px" class="library-dialog" append-to-body>
       <div class="library-intro">
         当前画布会保存为系统表单定义，之后可以在「表单定义管理」中查看、发布或绑定流程。
       </div>
@@ -715,7 +739,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="libraryListVisible" title="从表单库打开" width="620px" append-to-body @closed="librarySearch = ''">
+    <el-dialog v-model="libraryListVisible" title="从表单库打开" width="620px" append-to-body class="library-list-dialog" @closed="librarySearch = ''">
       <div v-loading="libraryListLoading" class="library-list-wrap">
         <div class="library-search-row">
           <el-input
@@ -724,6 +748,8 @@
             clearable
             aria-label="搜索表单库"
             placeholder="搜索表单名称、编码或说明"
+            title="搜索表单库（Esc 清空）"
+            @keydown="handleLibrarySearchKeydown"
           >
             <template #prefix><el-icon><Search /></el-icon></template>
           </el-input>
@@ -793,9 +819,12 @@ const previewModel = reactive({})
 const previewErrors = reactive({})
 const previewVisible = ref(false)
 const previewDataVisible = ref(false)
+const closePreviewAfterData = ref(false)
 const previewDataText = ref('')
 const previewDataRaw = ref('')
 const previewFoldedCount = ref(0)
+const shortcutHelpVisible = ref(false)
+let shortcutHelpReturnFocus = null
 const libraryVisible = ref(false)
 const librarySaving = ref(false)
 const libraryForm = reactive({ formCode: '', formType: 1, publish: true })
@@ -1561,6 +1590,17 @@ function focusFieldCard(fieldId) {
   })
 }
 
+function focusRepeatableEditorRow(selector, index, fallbackSelector = '') {
+  nextTick(() => {
+    const rows = document.querySelectorAll(selector)
+    const row = rows[Math.min(Math.max(index, 0), rows.length - 1)]
+    const target = row?.querySelector('input, textarea') || (fallbackSelector ? document.querySelector(fallbackSelector) : null)
+    if (!target) return
+    target.focus({ preventScroll: true })
+    target.scrollIntoView({ block: 'nearest' })
+  })
+}
+
 function addComponent(type) {
   if (!guardInvalidTreeJsonSelection()) return
   const field = createField(type)
@@ -1645,6 +1685,7 @@ function addOption() {
   const field = selectedComponent.value
   if (!field || !Array.isArray(field.options)) return
   field.options.push(nextWorkflowFieldOption(field))
+  focusRepeatableEditorRow('.inspector-panel .option-row', field.options.length - 1)
 }
 
 function removeOption(index) {
@@ -1652,7 +1693,13 @@ function removeOption(index) {
   if (!field || !Array.isArray(field.options)) return
   const [removed] = field.options.splice(index, 1)
   optionValueDrafts.delete(removed)
-  if (!removed || !field.prop) return
+  if (!removed) return
+  focusRepeatableEditorRow(
+    '.inspector-panel .option-row',
+    Math.min(index, field.options.length - 1),
+    '.inspector-panel .option-head .tiny-link'
+  )
+  if (!field.prop) return
   const next = clearRemovedWorkflowFieldOptionValue(field, canvasModel[field.prop], removed.value)
   if (next !== canvasModel[field.prop]) canvasModel[field.prop] = next
 }
@@ -1710,6 +1757,7 @@ function moveOption(index, direction) {
   if (target < 0 || target >= options.length) return
   const [option] = options.splice(index, 1)
   options.splice(target, 0, option)
+  focusRepeatableEditorRow('.inspector-panel .option-row', target)
 }
 
 function applyTreeJsonDraft() {
@@ -1744,12 +1792,14 @@ function addTab() {
   if (!field || field.type !== 'tabs') return
   if (!Array.isArray(field.tabs)) field.tabs = []
   field.tabs.push({ label: `页签 ${field.tabs.length + 1}`, content: '' })
+  focusRepeatableEditorRow('.inspector-panel .tab-editor-row', field.tabs.length - 1)
 }
 
 function removeTab(index) {
   const field = selectedComponent.value
   if (!field || field.type !== 'tabs' || field.tabs.length <= 1) return
   field.tabs.splice(index, 1)
+  focusRepeatableEditorRow('.inspector-panel .tab-editor-row', Math.min(index, field.tabs.length - 1))
 }
 
 function addStep() {
@@ -1758,6 +1808,7 @@ function addStep() {
   if (!Array.isArray(field.steps)) field.steps = []
   field.steps.push({ title: `步骤 ${field.steps.length + 1}`, description: '' })
   field.activeStep = Math.min(Number(field.activeStep) || 0, field.steps.length - 1)
+  focusRepeatableEditorRow('.inspector-panel .tab-editor-row', field.steps.length - 1)
 }
 
 function removeStep(index) {
@@ -1765,6 +1816,7 @@ function removeStep(index) {
   if (!field || field.type !== 'steps' || field.steps.length <= 1) return
   field.steps.splice(index, 1)
   field.activeStep = Math.min(Number(field.activeStep) || 0, field.steps.length - 1)
+  focusRepeatableEditorRow('.inspector-panel .tab-editor-row', Math.min(index, field.steps.length - 1))
 }
 
 function handlePaletteDragStart(event, type) {
@@ -1784,13 +1836,36 @@ function focusPaletteItemAt(index) {
 }
 
 function handlePaletteSearchKeydown(event) {
+  if (event.key === 'Escape' && paletteQuery.value) {
+    event.preventDefault()
+    paletteQuery.value = ''
+    paletteActiveType.value = null
+    nextTick(() => paletteSearchInput.value?.focus())
+    return
+  }
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
     focusPaletteItemAt(event.key === 'ArrowDown' ? 0 : -1)
   }
 }
 
+function handleLibrarySearchKeydown(event) {
+  if (event.key !== 'Escape' || !librarySearch.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  librarySearch.value = ''
+  nextTick(() => librarySearchInput.value?.focus())
+}
+
 function handlePaletteCardKeydown(event, type) {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    paletteQuery.value = ''
+    paletteActiveType.value = null
+    nextTick(() => paletteSearchInput.value?.focus())
+    return
+  }
   if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
   event.preventDefault()
   const items = filteredPaletteItems.value
@@ -1840,9 +1915,12 @@ function loadSample(confirmFirst = true) {
     apply()
     return
   }
-  ElMessageBox.confirm('将当前画布替换为示例表单，确定吗？', '载入示例', {
-    type: 'warning', confirmButtonText: '载入示例', cancelButtonText: '取消'
-  }).then(apply).catch(() => {})
+  confirmCanvasReplacement(
+    '将当前画布替换为示例表单，确定吗？',
+    '载入示例',
+    '载入示例',
+    apply
+  )
 }
 
 function restoreSample() {
@@ -1852,7 +1930,8 @@ function restoreSample() {
 function clearCanvas() {
   if (!components.value.length) return
   ElMessageBox.confirm('将清空画布上的所有字段，确定吗？', '清空画布', {
-    type: 'warning', confirmButtonText: '清空', cancelButtonText: '取消'
+    type: 'warning', confirmButtonText: '清空', cancelButtonText: '取消',
+    customClass: 'form-studio-confirm'
   }).then(() => {
     components.value = []
     selectedId.value = null
@@ -2064,10 +2143,33 @@ function focusPaletteSearch() {
   nextTick(() => paletteSearchInput.value?.select?.())
 }
 
+function openShortcutHelp() {
+  if (isBlockingOverlayOpen()) return
+  shortcutHelpReturnFocus = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+    ? document.activeElement
+    : null
+  shortcutHelpVisible.value = true
+}
+
+function restoreShortcutHelpFocus() {
+  const target = shortcutHelpReturnFocus
+  shortcutHelpReturnFocus = null
+  nextTick(() => {
+    if (target?.isConnected) target.focus({ preventScroll: true })
+    else focusFieldCard(selectedId.value)
+  })
+}
+
 function handleStudioShortcut(event) {
   if (isBlockingOverlayOpen()) return
   const modifier = event.metaKey || event.ctrlKey
   const key = event.key.toLowerCase()
+  if (!modifier && !event.altKey && event.key === '?') {
+    if (isEditableTarget(event.target)) return
+    event.preventDefault()
+    openShortcutHelp()
+    return
+  }
   if (modifier && key === 's') {
     event.preventDefault()
     saveDraft()
@@ -2126,6 +2228,15 @@ function buildJsonExport() {
   }, null, 2)
 }
 
+function buildExportFileName() {
+  const base = String(formName.value || '')
+    .trim()
+    .replace(/[\\/:*?"<>|]/g, '_')
+    .replace(/^\.+/, '')
+    .trim()
+  return `${base || 'form'}.json`
+}
+
 async function copyTextToClipboard(text) {
   if (navigator.clipboard?.writeText) {
     try {
@@ -2180,9 +2291,11 @@ function exportJson() {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `${(formName.value || 'form').replace(/[\\/:*?"<>|]/g, '_')}.json`
+  link.download = buildExportFileName()
+  document.body.appendChild(link)
   link.click()
-  URL.revokeObjectURL(url)
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 0)
   ElMessage.success('JSON 已导出')
 }
 
@@ -2192,7 +2305,8 @@ function confirmCanvasReplacement(message, title, confirmButtonText, apply) {
     return
   }
   ElMessageBox.confirm(message, title, {
-    type: 'warning', confirmButtonText, cancelButtonText: '取消'
+    type: 'warning', confirmButtonText, cancelButtonText: '取消',
+    customClass: 'form-studio-confirm'
   }).then(apply).catch(() => {})
 }
 
@@ -2330,6 +2444,16 @@ function submitPreview() {
   previewDataText.value = formatted.text
   previewFoldedCount.value = formatted.foldedCount
   previewDataVisible.value = true
+}
+
+function completePreviewData() {
+  closePreviewAfterData.value = true
+  previewDataVisible.value = false
+}
+
+function handlePreviewDataClosed() {
+  if (closePreviewAfterData.value) previewVisible.value = false
+  closePreviewAfterData.value = false
 }
 
 async function copyPreviewData() {
@@ -2563,7 +2687,8 @@ async function deleteLibraryForm(form) {
   if (!form?.formId || libraryDeletingId.value) return
   try {
     await ElMessageBox.confirm(`删除表单“${form.formName || '未命名表单'}”后将无法恢复，确定吗？`, '删除表单', {
-      type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消'
+      type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',
+      customClass: 'form-studio-confirm'
     })
   } catch {
     return
@@ -2687,7 +2812,7 @@ onBeforeUnmount(() => {
   box-shadow: 0 12px 26px rgba(70, 90, 230, 0.28), inset 0 1px 0 rgba(255,255,255,.35);
 }
 
-.eyebrow { font-size: 10px; letter-spacing: .13em; font-weight: 700; color: #86868b; }
+.eyebrow { font-size: 10px; letter-spacing: .13em; font-weight: 700; color: #636366; }
 .studio-brand h1 { margin: 2px 0 1px; font-size: 27px; line-height: 1.1; letter-spacing: -.035em; }
 .studio-brand p { margin: 0; font-size: 13px; color: var(--muted); }
 
@@ -2704,6 +2829,16 @@ onBeforeUnmount(() => {
 .save-dot { width: 7px; height: 7px; border-radius: 50%; background: #30d158; box-shadow: 0 0 0 3px rgba(48,209,88,.14); }
 .save-status.is-error { color: #b42318; font-weight: 600; }
 .save-status.is-error .save-dot { background: #ff3b30; box-shadow: 0 0 0 3px rgba(255,59,48,.14); }
+.shortcut-help-button { padding: 4px 7px; border: 0; border-radius: 7px; background: transparent; color: #0071e3; font: inherit; font-size: 12px; cursor: pointer; }
+.shortcut-help-button:hover { background: rgba(0,113,227,.08); }
+.shortcut-help-button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
+.shortcut-help-lead { margin: 0; color: #3a3a3c; font-size: 13px; line-height: 1.7; }
+.shortcut-list { display: grid; gap: 2px; margin: 14px 0 0; }
+.shortcut-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 9px 0; border-top: 1px solid rgba(60,60,67,.1); }
+.shortcut-row dt { flex: 0 0 auto; color: #1d1d1f; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.shortcut-row dd { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin: 0; color: #636366; font-size: 12px; }
+.shortcut-row kbd, .shortcut-help-lead kbd { display: inline-grid; place-items: center; min-width: 23px; padding: 3px 7px; border: 1px solid rgba(60,60,67,.18); border-bottom-width: 2px; border-radius: 6px; background: #f7f7fa; color: #1d1d1f; font: 600 11px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.shortcut-help-note { margin: 12px 0 0; color: #636366; font-size: 12px; line-height: 1.6; }
 
 .pill-button {
   display: inline-flex;
@@ -2727,7 +2862,7 @@ onBeforeUnmount(() => {
 .pill-button:disabled { opacity: .38; cursor: not-allowed; transform: none; box-shadow: none; background: rgba(255,255,255,.45); }
 
 .history-tools { display: inline-flex; align-items: center; gap: 5px; }
-.history-count { min-width: 26px; color: #86868b; font-size: 10px; font-variant-numeric: tabular-nums; text-align: center; }
+.history-count { min-width: 26px; color: #636366; font-size: 10px; font-variant-numeric: tabular-nums; text-align: center; }
 
 .studio-grid {
   display: grid;
@@ -2762,12 +2897,12 @@ onBeforeUnmount(() => {
 .palette-scroll, .inspector-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 18px; }
 .palette-search { padding: 0 16px 12px; }
 .palette-search :deep(.el-input__wrapper) { border-radius: 11px; background: rgba(255,255,255,.65); box-shadow: 0 0 0 1px rgba(60,60,67,.08) inset; }
-.palette-search-count { margin: -3px 4px 10px; color: #86868b; font-size: 12px; line-height: 1.5; }
+.palette-search-count { margin: -3px 4px 10px; color: #636366; font-size: 12px; line-height: 1.5; }
 .palette-search :deep(.el-input__inner) { font-size: 12px; }
-.palette-empty { padding: 26px 8px; border-radius: 14px; color: #86868b; font-size: 12px; line-height: 1.6; text-align: center; background: rgba(255,255,255,.45); }
+.palette-empty { padding: 26px 8px; border-radius: 14px; color: #636366; font-size: 12px; line-height: 1.6; text-align: center; background: rgba(255,255,255,.45); }
 
 .palette-group { margin-bottom: 17px; }
-.palette-group-title { margin: 0 4px 8px; color: #86868b; font-size: 11px; font-weight: 600; letter-spacing: .05em; }
+.palette-group-title { margin: 0 4px 8px; color: #636366; font-size: 11px; font-weight: 600; letter-spacing: .05em; }
 .palette-card {
   position: relative;
   display: flex;
@@ -2789,17 +2924,17 @@ onBeforeUnmount(() => {
 .palette-icon { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 10px; color: #0071e3; background: rgba(0,113,227,.09); }
 .palette-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .palette-copy strong { font-size: 13px; font-weight: 600; }
-.palette-copy small { color: #86868b; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.palette-copy small { color: #636366; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .palette-add { margin-left: auto; color: #c7c7cc; }
-.palette-tip { padding: 9px 6px 0; color: #86868b; font-size: 11px; line-height: 1.6; }
+.palette-tip { padding: 9px 6px 0; color: #636366; font-size: 11px; line-height: 1.6; }
 
 .workspace { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
 .workspace-bar { display: flex; justify-content: space-between; align-items: center; padding: 0 2px 10px 4px; }
 .workspace-title { font-size: 13px; font-weight: 600; }
-.workspace-title span { margin-left: 5px; color: #86868b; font-weight: 400; }
+.workspace-title span { margin-left: 5px; color: #636366; font-weight: 400; }
 .workspace-actions { display: flex; gap: 14px; }
-.text-button { padding: 2px 0; border: 0; background: transparent; color: #0071e3; font: inherit; font-size: 12px; cursor: pointer; }
+.text-button { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 2px; border: 0; background: transparent; color: #0071e3; font: inherit; font-size: 12px; cursor: pointer; }
 .text-button:hover { text-decoration: underline; }
 
 .paper-shell { flex: 1; min-height: 0; overflow-y: auto; padding: 3px 3px 20px; border-radius: 24px; }
@@ -2820,7 +2955,7 @@ onBeforeUnmount(() => {
 .form-desc-input:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; border-radius: 4px; }
 .form-title-input { margin-top: 7px; color: var(--ink); font-size: 31px; font-weight: 700; letter-spacing: -.045em; line-height: 1.2; }
 .form-title-input::placeholder { color: #c7c7cc; }
-.form-desc-input { margin-top: 8px; color: #86868b; font-size: 14px; }
+.form-desc-input { margin-top: 8px; color: #636366; font-size: 14px; }
 .form-desc-input::placeholder { color: #c7c7cc; }
 
 .field-list { display: flex; flex-wrap: wrap; gap: 15px; }
@@ -2850,18 +2985,18 @@ onBeforeUnmount(() => {
 .field-label { color: #3a3a3c; font-size: 13px; font-weight: 600; line-height: 1.3; }
 .field-key-warning { margin-left: 2px; padding: 1px 6px; border-radius: 999px; color: #9a5b00; background: #fff4d6; font-size: 10px; font-weight: 600; }
 .required-mark { color: #ff3b30; font-size: 15px; line-height: 1; }
-.field-help { margin: -3px 0 9px; color: #86868b; font-size: 12px; line-height: 1.5; }
+.field-help { margin: -3px 0 9px; color: #636366; font-size: 12px; line-height: 1.5; }
 .heading-preview { color: #1d1d1f; font-size: 20px; font-weight: 650; letter-spacing: -.02em; line-height: 1.3; }
-.divider-preview { display: flex; align-items: center; gap: 12px; color: #86868b; font-size: 12px; }
+.divider-preview { display: flex; align-items: center; gap: 12px; color: #636366; font-size: 12px; }
 .divider-preview::before, .divider-preview::after { content: ''; flex: 1; height: 1px; background: rgba(60,60,67,.13); }
 
 .drag-handle {
   position: absolute;
   top: 17px;
-  left: 10px;
+  left: 8px;
   display: grid;
   place-items: center;
-  width: 20px;
+  width: 24px;
   height: 24px;
   padding: 0;
   border: 0;
@@ -2883,12 +3018,12 @@ onBeforeUnmount(() => {
   transition: opacity .16s ease;
 }
 .field-card:hover .field-tools, .field-card.selected .field-tools { opacity: 1; pointer-events: auto; }
-.field-tools button { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 8px; padding: 0; color: #86868b; background: rgba(118,118,128,.07); cursor: pointer; }
+.field-tools button { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 8px; padding: 0; color: #636366; background: rgba(118,118,128,.07); cursor: pointer; }
 .field-tools button:hover:not(:disabled) { color: #0071e3; background: rgba(0,113,227,.1); }
 .field-tools button.danger:hover:not(:disabled) { color: #ff3b30; background: rgba(255,59,48,.1); }
 .field-tools button:disabled { opacity: .35; cursor: default; }
 
-.empty-state { padding: 58px 20px 80px; text-align: center; border: 1.5px dashed rgba(60,60,67,.16); border-radius: 19px; color: #86868b; cursor: pointer; transition: border-color .18s ease, background .18s ease; }
+.empty-state { padding: 58px 20px 80px; text-align: center; border: 1.5px dashed rgba(60,60,67,.16); border-radius: 19px; color: #636366; cursor: pointer; transition: border-color .18s ease, background .18s ease; }
 .empty-state:hover { border-color: #8ec5ff; background: rgba(0,113,227,.025); }
 .empty-orb { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 18px; color: #0071e3; background: rgba(0,113,227,.1); }
 .empty-orb.muted { color: #6e6e73; background: rgba(118,118,128,.1); }
@@ -2904,16 +3039,16 @@ onBeforeUnmount(() => {
 .mini-label { display: block; margin: 17px 0 6px; color: #6e6e73; font-size: 11px; font-weight: 600; letter-spacing: .02em; }
 .inspector-hint { margin: 5px 0 -2px; color: #a1a1a6; font-size: 11px; }
 .inspector-hint.key-error { color: #c93400; }
-.inspector-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; padding: 28px; text-align: center; color: #86868b; }
+.inspector-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; padding: 28px; text-align: center; color: #636366; }
 
 .option-head { display: flex; justify-content: space-between; align-items: center; }
 .option-head .mini-label { margin-bottom: 6px; }
 .tiny-link { border: 0; padding: 0; color: #0071e3; background: transparent; font: inherit; font-size: 12px; cursor: pointer; }
-.option-empty { padding: 12px; border-radius: 11px; color: #86868b; background: rgba(118,118,128,.06); font-size: 12px; text-align: center; }
+.option-empty { padding: 12px; border-radius: 11px; color: #636366; background: rgba(118,118,128,.06); font-size: 12px; text-align: center; }
 .option-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,.8fr) 26px 26px 26px; gap: 6px; margin-bottom: 7px; align-items: center; }
 .tab-editor-row { grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr) 26px; align-items: start; }
 .tab-editor-row :deep(.el-textarea__inner) { min-height: 32px !important; padding: 5px 11px; line-height: 1.5; }
-.icon-button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; color: #86868b; background: rgba(118,118,128,.07); cursor: pointer; }
+.icon-button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; color: #636366; background: rgba(118,118,128,.07); cursor: pointer; }
 .icon-button.danger:hover { color: #ff3b30; background: rgba(255,59,48,.1); }
 .icon-button:disabled { opacity: .32; cursor: not-allowed; }
 
@@ -2921,13 +3056,19 @@ onBeforeUnmount(() => {
 
 .switch-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid rgba(60,60,67,.09); margin-top: 15px; }
 .switch-row strong { display: block; color: #3a3a3c; font-size: 13px; font-weight: 600; }
-.switch-row small { display: block; margin-top: 2px; color: #86868b; font-size: 11px; }
+.switch-row small { display: block; margin-top: 2px; color: #636366; font-size: 11px; }
 
 .hidden-file { display: none; }
 
 .preview-dialog-title { margin: 3px 0 0; color: #1d1d1f; font-size: 22px; font-weight: 700; letter-spacing: -.03em; }
 .preview-paper { padding: 4px 3px 2px; }
-.preview-description { margin-bottom: 20px; color: #86868b; font-size: 13px; }
+.preview-description { margin-bottom: 20px; color: #636366; font-size: 13px; }
+:global(.preview-dialog),
+:global(.preview-data-dialog),
+:global(.shortcut-help-dialog),
+:global(.library-dialog),
+:global(.library-list-dialog) { max-width: calc(100vw - 24px); }
+:global(.preview-dialog .el-select__placeholder.is-transparent) { color: #6b7280; background-color: #fff; }
 .preview-grid { display: flex; flex-wrap: wrap; gap: 16px; }
 .preview-field { width: 100%; }
 .preview-field.half { width: calc(50% - 8px); }
@@ -2957,14 +3098,16 @@ onBeforeUnmount(() => {
 .preview-data-json:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
 
 .library-intro { color: #6e6e73; font-size: 13px; line-height: 1.7; }
+:global(.library-dialog) { --el-color-primary: #0071e3; }
+:global(.form-studio-confirm) { --el-color-primary: #0071e3; }
 .library-form { margin-top: 18px; }
 .library-form :deep(.el-form-item__label) { color: #3a3a3c; font-size: 12px; font-weight: 600; }
 .library-publish-row { margin-top: 4px; border-top: 1px solid rgba(60,60,67,.09); }
 .library-list-wrap { display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
 .library-search-row { display: flex; align-items: center; gap: 10px; }
 .library-search-row .el-input { flex: 1; }
-.library-search-count { flex: 0 0 auto; color: #86868b; font-size: 12px; white-space: nowrap; }
-.library-empty { padding: 38px 10px; color: #86868b; font-size: 13px; text-align: center; }
+.library-search-count { flex: 0 0 auto; color: #636366; font-size: 12px; white-space: nowrap; }
+.library-empty { padding: 38px 10px; color: #636366; font-size: 13px; text-align: center; }
 .library-load-error p { margin: 0 0 10px; }
 .library-item-row { display: flex; align-items: center; gap: 6px; }
 .library-item-row .library-item { flex: 1 1 auto; min-width: 0; }
@@ -2988,7 +3131,7 @@ onBeforeUnmount(() => {
 .library-item-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 11px; color: #0071e3; background: rgba(0,113,227,.09); }
 .library-item-copy { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
 .library-item-copy strong { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.library-item-copy small { color: #86868b; font-size: 11px; }
+.library-item-copy small { color: #636366; font-size: 11px; }
 
 .form-studio :deep(.el-input__wrapper),
 .form-studio :deep(.el-textarea__inner),

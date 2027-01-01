@@ -163,6 +163,7 @@
     v-else-if="field.type === 'select'"
     ref="ariaControlRef"
     v-bind="controlAttrs"
+    @visible-change="handleSelectVisibilityChange"
     v-model="value"
     :placeholder="field.placeholder || '请选择'"
     :disabled="field.disabled"
@@ -180,6 +181,7 @@
     v-else-if="field.type === 'multiselect'"
     ref="ariaControlRef"
     v-bind="controlAttrs"
+    @visible-change="handleSelectVisibilityChange"
     v-model="value"
     multiple
     collapse-tags
@@ -199,6 +201,7 @@
     v-else-if="field.type === 'select-v2'"
     ref="ariaControlRef"
     v-bind="controlAttrs"
+    @visible-change="handleSelectVisibilityChange"
     v-model="value"
     :options="field.options || []"
     :placeholder="field.placeholder || '请选择'"
@@ -521,6 +524,7 @@
     v-else-if="field.type === 'tags'"
     ref="ariaControlRef"
     v-bind="controlAttrs"
+    @visible-change="handleSelectVisibilityChange"
     v-model="value"
     multiple
     filterable
@@ -542,6 +546,7 @@
     v-else-if="field.type === 'transfer'"
     ref="ariaControlRef"
     v-bind="controlAttrs"
+    role="group"
     v-model="value"
     :data="transferData"
     :titles="field.transferTitles || ['待选择', '已选择']"
@@ -551,6 +556,8 @@
     v-else-if="field.type === 'upload'"
     ref="ariaControlRef"
     v-bind="controlAttrs"
+    role="group"
+    :tabindex="-1"
     v-model:file-list="uploadFiles"
     :auto-upload="false"
     :limit="1"
@@ -566,6 +573,7 @@
   <div v-else-if="field.type === 'progress'" class="studio-progress">
     <el-progress
       :percentage="progressPercent"
+      :aria-label="`${accessibleLabel}，完成进度`"
       :status="progressPercent >= 100 ? 'success' : undefined"
       :stroke-width="10"
     />
@@ -581,12 +589,12 @@
       :aria-label="`${accessibleLabel}，完成百分比`"
     />
   </div>
-  <el-tabs v-else-if="field.type === 'tabs'" v-model="activeTab" class="studio-tabs" v-bind="controlAttrs">
+  <el-tabs v-else-if="field.type === 'tabs'" v-model="activeTab" class="studio-tabs" role="group" v-bind="controlAttrs">
     <el-tab-pane
       v-for="(tab, index) in field.tabs || []"
       :key="index"
       :label="tab.label || `页签 ${index + 1}`"
-      :name="String(index)"
+      :name="tabPaneName(index)"
     >
       <p class="studio-tab-content">{{ tab.content }}</p>
     </el-tab-pane>
@@ -603,6 +611,7 @@
   <el-steps
     v-else-if="field.type === 'steps'"
     v-bind="controlAttrs"
+    role="group"
     :active="Math.max(0, Math.min(Number(field.activeStep) || 0, (field.steps || []).length - 1))"
     align-center
     finish-status="success"
@@ -754,7 +763,7 @@
     </div>
     <p class="studio-image-hint">图片仅在浏览器本地预览，不会上传服务器</p>
   </div>
-  <div v-else-if="field.type === 'table' || field.type === 'paged-table' || field.type === 'summary-table' || field.type === 'indexed-table'" class="studio-table-field" role="group" v-bind="controlAttrs">
+  <div v-else-if="field.type === 'table' || field.type === 'paged-table' || field.type === 'summary-table' || field.type === 'indexed-table'" ref="tableFieldRef" class="studio-table-field" role="group" v-bind="controlAttrs">
     <el-table
       :data="visibleTableRows"
       border
@@ -820,6 +829,7 @@
       v-if="field.type === 'paged-table'"
       v-model:current-page="tablePage"
       class="studio-table-pagination"
+      role="group"
       :page-size="tablePageSize"
       :total="tableRows.length"
       layout="total, prev, pager, next"
@@ -863,7 +873,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUpdated, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, useId, watch } from 'vue'
 import { Upload } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { summarizeWorkflowTable } from '@/utils/workflowFormSchema'
@@ -883,9 +893,24 @@ const accessibleLabel = computed(() => {
   const label = String(props.field.label || '').trim() || '未命名字段'
   return props.field.required ? `${label}（必填）` : label
 })
+// aria-required is not supported on generic containers (group, none, region…).
+// FieldControl forwards controlAttrs to the root of many Element Plus
+// components, so keep the attribute off those hosts and let the interactive
+// target sync helpers (spinbuttons, combobox inputs, sliders, switches) apply
+// it only where ARIA allows it. Requiredness is also spoken in accessibleLabel.
+const ariaRequiredUnsupportedTypes = new Set([
+  'number-range', 'time-select-range', 'upload', 'select', 'switch', 'number',
+  'amount', 'percent', 'multiselect', 'checkbox', 'checkbox-button',
+  'time-select', 'slider', 'sliderrange', 'select-v2', 'checkbox-card',
+  'signature', 'image', 'table', 'paged-table', 'radio-table', 'checkbox-table',
+  'summary-table', 'indexed-table', 'color', 'tags', 'transfer', 'progress',
+  'tabs', 'steps', 'tree', 'tree-multi'
+])
 const controlAttrs = computed(() => ({
   'aria-label': accessibleLabel.value,
-  'aria-required': props.field.required ? 'true' : 'false',
+  ...(!ariaRequiredUnsupportedTypes.has(props.field.type)
+    ? { 'aria-required': props.field.required ? 'true' : 'false' }
+    : {}),
   'aria-invalid': props.invalid ? 'true' : 'false',
   ...(props.describedBy ? { 'aria-describedby': props.describedBy } : {})
 }))
@@ -896,6 +921,7 @@ const controlAttrs = computed(() => ({
 const numberInputRef = ref(null)
 const numberRangeMinInputRef = ref(null)
 const numberRangeMaxInputRef = ref(null)
+const tableFieldRef = ref(null)
 const treeCheckRef = ref(null)
 const treeCheckData = computed(() => {
   const markDisabled = nodes => (Array.isArray(nodes) ? nodes.map(node => ({
@@ -934,9 +960,28 @@ const ariaControlRef = ref(null)
 const timeRangeStartRef = ref(null)
 const timeRangeEndRef = ref(null)
 
+const ariaRequiredRoles = new Set([
+  'checkbox', 'combobox', 'gridcell', 'listbox', 'radiogroup', 'spinbutton',
+  'switch', 'textbox', 'tree', 'treegrid'
+])
+function supportsAriaRequired(target) {
+  const role = target.getAttribute('role')
+  if (role) return ariaRequiredRoles.has(role)
+  if (target.tagName === 'TEXTAREA') return true
+  if (target.tagName === 'INPUT') {
+    return ['text', 'search', 'email', 'tel', 'url', 'password', 'number', 'checkbox']
+      .includes((target.getAttribute('type') || 'text').toLowerCase())
+  }
+  return false
+}
+
 function applyAriaState(target) {
   target.setAttribute('aria-invalid', props.invalid ? 'true' : 'false')
-  target.setAttribute('aria-required', props.field.required ? 'true' : 'false')
+  if (supportsAriaRequired(target)) {
+    target.setAttribute('aria-required', props.field.required ? 'true' : 'false')
+  } else {
+    target.removeAttribute('aria-required')
+  }
   if (props.describedBy) target.setAttribute('aria-describedby', props.describedBy)
   else target.removeAttribute('aria-describedby')
   if (!target.hasAttribute('aria-label')) target.setAttribute('aria-label', accessibleLabel.value)
@@ -969,6 +1014,46 @@ function syncTransferAccessibleNames() {
   })
 }
 
+function clearInvalidActiveDescendants(root) {
+  if (!root || typeof root.querySelectorAll !== 'function') return
+  const candidates = []
+  if (root.matches?.('[aria-activedescendant]')) candidates.push(root)
+  candidates.push(...root.querySelectorAll('[aria-activedescendant]'))
+  for (const element of candidates) {
+    const activeId = element.getAttribute('aria-activedescendant')
+    if (!activeId || !document.getElementById(activeId)) {
+      element.removeAttribute('aria-activedescendant')
+    }
+  }
+}
+
+// el-table puts horizontal overflow inside a focusable-less .el-scrollbar__wrap.
+// A keyboard user therefore cannot reach or scroll a wide table. Only expose
+// the wrapper as a tab stop when it really overflows, and remove the extra
+// stop again when a later layout no longer needs it.
+function syncTableScrollAriaState() {
+  const root = tableFieldRef.value
+  if (!root || typeof root.querySelectorAll !== 'function') return
+  for (const scroller of root.querySelectorAll('.el-table__body-wrapper .el-scrollbar__wrap')) {
+    const scrollable = scroller.scrollWidth > scroller.clientWidth + 1
+    if (scrollable) {
+      scroller.setAttribute('tabindex', '0')
+      scroller.setAttribute('role', 'group')
+      scroller.setAttribute('aria-label', `${accessibleLabel.value}，表格横向滚动区域`)
+      scroller.dataset.studioTableScroller = 'true'
+    } else if (scroller.dataset.studioTableScroller === 'true') {
+      scroller.removeAttribute('tabindex')
+      scroller.removeAttribute('role')
+      scroller.removeAttribute('aria-label')
+      delete scroller.dataset.studioTableScroller
+    }
+  }
+}
+
+function handleSelectVisibilityChange() {
+  nextTick(syncComplexControlAriaState)
+}
+
 function syncComplexControlAriaState() {
   for (const component of [ariaControlRef.value, timeRangeStartRef.value, timeRangeEndRef.value]) {
     const ownRoot = component?.$el
@@ -982,17 +1067,43 @@ function syncComplexControlAriaState() {
     const targets = new Set(root.matches?.(selector) ? [root] : [])
     for (const target of root.querySelectorAll(selector)) targets.add(target)
     for (const target of targets) applyAriaState(target)
+    clearInvalidActiveDescendants(root)
+  }
+  syncTableScrollAriaState()
+  const uploadWrapper = ariaControlRef.value?.$el?.querySelector?.('.el-upload--text')
+  if (uploadWrapper) {
+    // ElUpload itself puts role=button + tabindex=0 on a wrapper around the
+    // real "<选择文件>" button. That creates nested interactive controls; keep
+    // the wrapper mouse-clickable but out of the tab order and outside the
+    // accessibility tree's button role.
+    uploadWrapper.removeAttribute('role')
+    uploadWrapper.removeAttribute('aria-label')
+    uploadWrapper.tabIndex = -1
   }
   syncTreeCheckAccessibleNames()
   syncTransferAccessibleNames()
 }
 
 onMounted(syncComplexControlAriaState)
+onMounted(() => {
+  // el-table fills its column widths after FieldControl's first mount tick.
+  // Re-check after the browser has laid out the table so the newly scrollable
+  // body wrapper gets its keyboard tab stop.
+  nextTick(() => requestAnimationFrame(syncTableScrollAriaState))
+  window.addEventListener('resize', syncTableScrollAriaState)
+})
 onUpdated(syncComplexControlAriaState)
+onBeforeUnmount(() => window.removeEventListener('resize', syncTableScrollAriaState))
 
-const activeTab = ref('0')
-watch(() => props.field.tabs?.length, length => {
-  if (Number(activeTab.value) >= (length || 0)) activeTab.value = '0'
+const tabInstanceId = useId()
+function tabPaneName(index) {
+  return `${tabInstanceId}-${props.field.id || 'tabs'}--${index}`
+}
+const activeTab = ref(tabPaneName(0))
+watch(() => [props.field.id, props.field.tabs?.length], () => {
+  if (!(props.field.tabs || []).some((_, index) => tabPaneName(index) === activeTab.value)) {
+    activeTab.value = tabPaneName(0)
+  }
 })
 
 const transferData = computed(() => (props.field.options || []).map(option => ({
@@ -1296,6 +1407,20 @@ watch([() => tableRows.value.length, tablePageSize], () => {
 }, { immediate: true })
 watch(() => props.field.id, () => { tablePage.value = 1 })
 
+function focusTableRowInput(rowIndex) {
+  nextTick(() => {
+    const root = tableFieldRef.value
+    if (!root) return
+    const rows = root.querySelectorAll('.el-table__body-wrapper tbody tr')
+    const localIndex = Math.min(Math.max(rowIndex - tableRowOffset.value, 0), rows.length - 1)
+    const target = rows[localIndex]?.querySelector('input')
+      || root.querySelector('.studio-table-add')
+    if (!target) return
+    target.focus({ preventScroll: true })
+    target.scrollIntoView({ block: 'nearest' })
+  })
+}
+
 function addTableRow() {
   const rows = (Array.isArray(props.modelValue) ? props.modelValue : [])
     .map(row => row && typeof row === 'object' && !Array.isArray(row) ? { ...row } : {})
@@ -1305,6 +1430,7 @@ function addTableRow() {
   if (props.field.type === 'paged-table') {
     tablePage.value = Math.max(1, Math.ceil((rows.length + 1) / tablePageSize.value))
   }
+  focusTableRowInput(rows.length)
 }
 
 function duplicateTableRow(rowIndex) {
@@ -1316,6 +1442,7 @@ function duplicateTableRow(rowIndex) {
   if (props.field.type === 'paged-table') {
     tablePage.value = Math.floor((rowIndex + 1) / tablePageSize.value) + 1
   }
+  focusTableRowInput(rowIndex + 1)
 }
 
 function moveTableRow(rowIndex, direction) {
@@ -1328,6 +1455,7 @@ function moveTableRow(rowIndex, direction) {
   if (props.field.type === 'paged-table') {
     tablePage.value = Math.floor(target / tablePageSize.value) + 1
   }
+  focusTableRowInput(target)
 }
 
 function updateTableCell(rowIndex, columnKey, nextValue) {
@@ -1342,6 +1470,7 @@ function removeTableRow(rowIndex) {
   const rows = (Array.isArray(props.modelValue) ? [...props.modelValue] : [])
   rows.splice(rowIndex, 1)
   value.value = rows
+  focusTableRowInput(Math.min(rowIndex, rows.length - 1))
 }
 
 function isTableChoiceChecked(choice) {
@@ -1382,6 +1511,21 @@ function toggleTableChoice(choice, checked) {
 
 .studio-steps {
   padding: 8px 0 4px;
+}
+
+.studio-steps :deep(.el-step__title.is-process),
+.studio-steps :deep(.el-step__description.is-process) {
+  color: #0b63ce;
+}
+
+.studio-steps :deep(.el-step__title.is-success),
+.studio-steps :deep(.el-step__description.is-success) {
+  color: #2c7a1f;
+}
+
+.studio-steps :deep(.el-step__title.is-wait),
+.studio-steps :deep(.el-step__description.is-wait) {
+  color: #6b7280;
 }
 
 .studio-card-options {
@@ -1517,6 +1661,20 @@ function toggleTableChoice(choice, checked) {
 .studio-table-field :deep(.el-table th.el-table__cell) {
   background: #f7f9fc;
   color: #5c6779;
+}
+
+.studio-table-field :deep(.el-table__empty-text) {
+  color: #636366;
+}
+
+.studio-table-field :deep(.studio-table-add) {
+  color: #0b63ce;
+}
+
+.studio-table-field :deep(.el-table__body-wrapper .el-scrollbar__wrap:focus-visible) {
+  outline: 2px solid #0a84ff;
+  outline-offset: -2px;
+  border-radius: 4px;
 }
 
 .studio-table-pagination {

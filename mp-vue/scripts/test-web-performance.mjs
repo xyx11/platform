@@ -54,5 +54,21 @@ assert.ok(builder.includes('draftSnapshotRevision') && builder.includes('draftSn
   'Form Studio must reuse its draft snapshot between autosave and history scheduling')
 assert.ok((builder.match(/draftRevision \+= 1/g) || []).length >= 2,
   'both autosave and history scheduling must invalidate the cached draft snapshot')
+const layout = read('src/layout/index.vue')
+assert.ok(!layout.includes('transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s'),
+  'route out-in transition must not add a 300ms fade before the destination mounts')
+assert.ok(layout.includes('@media (prefers-reduced-motion: reduce)'),
+  'route transitions must respect prefers-reduced-motion')
+for (const config of ['../deploy/k8s/nginx.conf', '../deploy/nginx/micro-platform.conf']) {
+  const nginx = readFileSync(join(vueRoot, config), 'utf8')
+  assert.ok(nginx.includes('gzip on;') && nginx.includes('gzip_vary on;'),
+    `${config} must gzip production JS/CSS`)
+  assert.ok(nginx.includes('application/javascript') && nginx.includes('text/css'),
+    `${config} must include JS and CSS in gzip_types`)
+  assert.ok(nginx.includes('location /assets/') && nginx.includes('expires 1y;'),
+    `${config} must cache content-hashed assets for a year`)
+  assert.ok(nginx.includes('add_header Cache-Control "public, immutable" always;'),
+    `${config} must mark content-hashed assets immutable`)
+}
 
 console.log('web performance contract OK (on-demand UI, lazy charts, draft snapshot cache)')
